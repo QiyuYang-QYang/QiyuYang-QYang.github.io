@@ -1,4 +1,4 @@
 ---
-title: Portable Sign Language Assistant
+title: Language Assistant
 year: "2026"
 ---
