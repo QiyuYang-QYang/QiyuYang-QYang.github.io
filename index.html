@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Qiyu Yang</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Qiyu Yang — research on the structure and dynamics of living systems, essays and photography.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap">
@@ -15,8 +15,21 @@
   <div class="layer back" id="back"></div>
   <svg id="nameSvg" aria-hidden="true"><g id="nameG"><text id="nameT" text-anchor="middle"></text></g></svg>
   <div class="layer front" id="front"></div>
+  <div class="frontispiece">
+    <div class="plate-copy">
+      <div class="eyebrow">Computational Biology</div>
+      <div class="signature" aria-hidden="true"></div>
+      <p>Learning the structure and dynamics of living systems.</p>
+      <a class="essay-link" href="#writing">Read the essays <span>↘</span></a>
+    </div>
+    <figure class="plate">
+      <canvas aria-label="A trefoil knot projected onto the page. Drag horizontally to turn it."></canvas>
+      <figcaption><span>Fig. 01 &nbsp; Trefoil knot</span><input type="range" min="0" max="360" value="24" aria-label="Rotate trefoil"><output>024°</output></figcaption>
+    </figure>
+    <div class="endline"><a href="#work">↓ &nbsp; Selected work</a><button type="button" id="models">Explore five live models &nbsp; ↗</button></div>
+  </div>
   <nav class="nav" aria-label="Sections">
-    <ul><li><a href="#work">Work</a></li><li><a href="#writing">Writing</a></li><li id="navLibrary" hidden><a href="#library">Library</a></li><li><a href="#photograph">Photograph</a></li><li><a href="#cv">CV</a></li></ul>
+    <ul><li><a href="#work">Work</a></li><li><a href="#writing">Writing</a></li><li id="navLibrary" hidden><a href="#library">Library</a></li><li><a href="#photograph">Photography</a></li><li><a href="#cv">CV</a></li></ul>
     <span class="mark" id="mark"></span>
     <span class="right"><a id="ghTop" href="#">GitHub</a></span>
   </nav>
@@ -43,7 +56,7 @@
   </section>
 
   <section class="block" id="photograph">
-    <div class="head"><h2>Photograph</h2><span class="n" id="photoN"></span></div>
+    <div class="head"><h2>Photography</h2><span class="n" id="photoN"></span></div>
     <div class="gallery" id="gallery"></div>
   </section>
 
@@ -53,11 +66,13 @@
   </section>
 
   <footer>
-    <span id="copyright"></span>
+    <a href="#hero">↑ Back to top</a><span id="copyright"></span>
     <span class="contact"><span id="mail"></span><button type="button" id="copy">Copy</button><a id="ghFoot" href="#">GitHub</a></span>
   </footer>
 </main>
+<script src="assets/plate.js"></script>
 <script src="assets/field.js"></script>
 <script src="assets/home.js"></script>
 </body>
 </html>
+

@@ -24,7 +24,17 @@ Promise.all([getJSON("content/site.json"), getJSON("content/cv.json"), getJSON("
     renderGallery((site.photos || []).filter(p => p.in_gallery !== false));
     renderCV(cv || { sections: [] });
     if (site.hero === "photos") startHero((site.photos || []).filter(p => p.on_homepage !== false && p.image));
-    else startField($("#hero"));
+    else {
+      hero.classList.add("print");
+      $(".signature").textContent = $("#h1").textContent;
+      mountPlate($(".plate"));
+      $("#models").onclick = () => {
+        hero.classList.remove("print");
+        if (!hero.classList.contains("field")) startField(hero);
+        else hero.dispatchEvent(new Event("resume-field"));
+        $(".fld-back").focus({preventScroll:true});
+      };
+    }
   });
 
 function renderSite(site) {
@@ -266,3 +276,4 @@ function tick(now) {
   }
   requestAnimationFrame(tick);
 }
+
