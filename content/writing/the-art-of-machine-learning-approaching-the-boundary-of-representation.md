@@ -1,353 +1,272 @@
 ---
-title: "The Art of Machine Learning: Approaching the Boundary of Representation"
+title: "Machine Learning: Approaching the Boundary of Representation"
 kind: Essay
 pair: representation
 date: 2026-11-04
 summary: "We can only know what we can sense, and what we sense can only be kept in compressed form. Follow this thread from the human senses all the way to deep learning, and the dazzling vocabulary — data, inductive bias, architecture, model structure, loss function — turns out to be a set of answers to one old question: with limited perception and limited representation, how do we see as much of the world as we can?"
 draft: false
 ---
-> A setting is the guess made before seeing; a framework is the guess given concrete form; an image is what the framework allows you to see.
-
 
 ## A note before starting
 
-This essay is a way of putting in order what I learned in a year of studying machine learning, deep learning and generative AI. It is not a tutorial and will not teach you how to build a network. It tries instead to give these techniques a place that comes before technique, so that someone who has not walked the same technical path can still understand why machine learning looks the way it does.
+Anyone learning machine learning, deep learning and generative AI is likely to run into the same question again and again: why is a model designed the way it is? Textbooks make clear how a convolution is computed, how attention assigns its weights, how a diffusion model adds and removes noise, yet we may still not know why any of it is done that way. The why matters because knowing the reason is what gives us the capacity to design. Faced with a new or specific problem that calls for a neural network, on what grounds do we choose convolution or attention, mean squared error or KL divergence? To go further in machine learning is to think about the principles of design, and to acquire, until it comes naturally, a particular way of thinking: how to turn an understanding of a problem into the design of a model that can answer it. This involves a series of decisions, from the choice of how to model the problem down to the choice of hyperparameters. These decisions have reasons behind them, but no unique answer, and in that sense they are close to an art.
 
-The route is a little roundabout. The first half sets machine learning aside and talks about something that seems unrelated: how humans come to know the world. Once that is clear, we return to machine learning and find that each of its parts has already appeared, under a different name.
+How, then, does one go deeper into this art? I think perception and cognition are a starting point worth trying, because machine learning is at bottom closely tied to how we humans perceive and know. Fitting data is what it does technically; the purpose of the fitting is to build a representation of the world: to extract, from limited data, the structure that is useful for a task and keep it in a set of parameters. People were doing this long before machine learning existed. We take in information through the senses and keep it through memory and language; every step loses something, and every step involves a choice: what to keep, what to drop, what counts as keeping it well. Data, inductive bias, architecture, model structure and loss function can be seen as concrete forms that this same kind of choice takes in machine learning.
 
-What I want is for machine learning to be recognized again inside a framework that already existed. The aim is to let more people sense what is essential, and what is artful, about machine learning and deep learning, rather than finding it dry and keeping their distance, or getting lost in a sea of terms.
+The essay therefore begins with what limits human perception, cognition and description, and how representations can be compared under those limits. The second half returns to machine learning, maps the earlier discussion onto the parts of model design one by one, and works through latent diffusion models and language models as complete examples. Finally it returns from machine learning to people, and asks what all this suggests about how we learn, as one way into this "art".
 
-*(My thanks to Dr. Martin Zhang of CMU 02-620 Machine Learning for Scientists, for his depth in statistical learning and his clear teaching; to Prof. Bhiksha Raj of CMU 11-685 Introduction to Deep Learning, for generously sharing the history, theory and technical detail of the field as one connected whole; and to Dr. Matt Gormley and Dr. Aran Nayebi of 10-623 Generative AI, for taking apart the theory and technique behind today's rapidly evolving generative models.)*
+Three words will recur throughout: a *setting* is the guess made before seeing, the assumptions made about a problem before touching any data; a *framework* is the guess given concrete form, the structure into which those assumptions are built; an *image* is what is finally presented by the representation, what we can actually see.
 
+## 1. Opening: fragmentation and the difficulty of putting things together, a common by-product of how we are taught
 
-## 1. Introduction: able to use it, unable to connect it
+Machine learning textbooks are usually organized along the path the technology took: linear models first, then multilayer neural networks, then convolutional networks, recurrent networks and attention, and finally the various generative models. For a beginner this is reasonable; each step builds on the one before and the difficulty rises gradually. But it places each concept where it appeared along the technical path, not next to the problem it solves. Convolutional networks and contrastive learning usually sit several chapters apart in a textbook, one filed under architecture and the other under training methods, and they are rarely discussed together, yet both answer the same question: which differences do not matter for the task and should be ignored. The more concepts one learns, the more of this misplacement accumulates, the longer it lasts, and the harder it is to notice.
 
-### The common situation: technique-centered thinking
+The cost of learning this way is clearest when a genuinely new problem comes along. For a problem that has been studied thoroughly, following an existing model is usually enough; but given a new kind of data, knowledge learned along the technical path offers little guidance on which parts of an existing design still apply and which need to change. Reading papers is the same. To see what problem a new technique actually solves, and whether its significance is local or carries over elsewhere, one needs to know which position it occupies in the overall design.
 
-Over the past decade or so, machine learning, and deep learning in particular, has produced a startling result every few years: recognizing a cat in a photo, translating a paragraph, predicting how a protein folds, writing a passable essay. It iterates so quickly that a model is often superseded within a few years of being proposed. Its reach runs through every industry, and it draws people from every industry to learn it.
+The reasons for design choices do exist; they are just rarely written into the definitions in textbooks. Why a model uses this architecture or that loss function is usually explained in the motivation section of the paper that proposed it, and no learner can read every relevant paper: human energy and attention are limited (yes, attention is all you need). Then there is a class of design choices, such as learning rate, initialization and normalization, that textbooks tend to introduce alongside hyperparameters, and that in practice really are settled by repeated trial; add the fact that neural networks are hard to interpret, and these choices are easily taken for pure empiricism, what Chinese practitioners call "alchemy" (炼丹, refining an elixir). In 2017, in his Test of Time Award talk at NeurIPS, Rahimi compared the machine learning of the time directly to alchemy: many methods work, but no one can say why.
 
-As more people learn it, a common state appears: the engineering can be mastered, but the understanding does not connect. We can get a model to run without being able to say why it was designed that way; we can keep up with the latest trend without seeing whether a longer logic runs underneath. The first problem leaves us with nowhere to start on a new problem. The second leaves us unable to tell which advances are fundamental, which are real breakthroughs, and which are temporary patches or designs without a future.
+Beginners have long suffered from this. Is there a way to put things together that does not depend on the technical path? If what machine learning does is build representations of the world, such an organization can start from how people build representations: through what we obtain information about the world, and at which steps that information is lost.
 
-### Why this happens: the actual obstacles
+## 2. Origin: cognition rests on limited and lossy perception and description
 
-I see at least three reasons.
+Perception and description are the two basic acts by which we take the outside world in.
 
-**First, concepts are laid out along the technical timeline.** Textbooks cover linear models, then neural networks, then convolution, recurrence, attention and generative models. Each concept is placed where it appeared in history rather than next to the problem it solves. The vocabulary keeps growing, but there is no coordinate system in which to place it.
+Anyone with working senses can pick up a cup and describe its size, weight, temperature and color; we can also describe where it sits relative to the table, how many times it has been used in the past year, even which afternoon it is tied to in someone's memory. Each time the scope widens a little, a new batch of descriptions becomes available, and these descriptions are not independent of one another: temperature changes the dimensions of the material, and color depends on the lighting. The properties an object can be described by have, in fact, no end.
 
-**Second, the reason for a design is not in its definition.** We know a model consists of some architecture, some loss function, some objective, but not why it is this one and not another. The reason usually lives in a paper's motivation, not in a textbook's definition, and a learner does not have the energy to read through the ocean of papers. Attention is limited (attention, it turns out, really is all you need).
+These properties also tend to vary continuously in time and space, while our understanding is accustomed to handling discrete things. The French philosopher Bergson observed that the intellect grasps movement by cutting a continuous process into a series of static states and then stringing those states together and taking them for the movement itself; he called this the "cinematographical mechanism" of thought. The structure we use to describe a phenomenon is not necessarily the structure of the phenomenon itself.
 
-**Third, much of it looks like alchemy.** Learning rates, initialization, normalization and other training and inference techniques are introduced together as hyperparameters. Combined with the trial-and-error practice of real engineering, they come to seem like things found mostly by experiment, and the supposed black-box nature of neural networks reinforces the impression. In a 2017 NeurIPS talk, Ali Rahimi went as far as comparing machine learning to alchemy; the Chinese community's word for it, 炼丹, "brewing elixirs," means the same thing. Is that really so?
+To know an object we must first get information from it, and information always reaches us through some physical process: light reflected off the object enters the eye, sound waves push the eardrum, odor molecules land on olfactory receptors. If a property cannot affect these processes directly or indirectly, we have no basis for knowing it. Even when it does, the information is subject to noise, attenuation and limited bandwidth on the way, and what reaches the receiver is often only part of what left the source. Acquiring and processing information also costs energy, and no organism can spend unlimited resources on perception. The human brain is about two percent of body weight but consumes roughly a fifth of the body's energy at rest. Each sense is also sensitive to only a few kinds of signal, which has to do with energy limits and also with the nature of the receptors, physiology and evolutionary history.
 
-### What machine learning should tell us: representation and abstraction, subjective means of knowing an objective world
+Von Uexküll used the word *Umwelt* for this limitation. A tick acts almost entirely on three signals: the smell of butyric acid given off by mammalian skin, a body temperature close to 37 °C, and the touch of hair. Measured against the range of human perception, the information a tick can obtain is very limited; for the tick, those three signals are enough to find a host and reproduce. The human situation is not fundamentally different, only wider. The human eye responds only to electromagnetic waves between roughly 380 and 750 nanometers; ultraviolet and infrared fall on us just the same but are not part of vision. The human ear hears frequencies from about 20 hertz to 20 kilohertz; the ultrasound bats use to locate prey and the infrasound elephants use to communicate both lie outside that range. Zhuangzi wrote that the morning mushroom knows nothing of dusk and dawn, and the summer cicada knows nothing of spring and autumn: the range of cognition is first set by the range of perception.
 
-The view I want to put forward is this: **machine learning is, at bottom, a discipline about perception and cognition.** The fundamental question it answers is not how to fit a pile of data, but how to build a representation of the world.
-
-The claim has roughly three layers.
-
-**Representation and abstraction.** A representation is how we grasp an objective world by subjective means. Every representation carries a choice: what to keep and what to discard.
-
-**Compression and projection.** The properties of the world are high-dimensional, perhaps infinite. A representation is necessarily a compression, a projection of a high-dimensional world into a lower-dimensional space we can handle.
-
-**The computability of the world.** Some things could once only be felt, not stated: what a sentence means, what makes a painting's style, why two smells are alike. Today they have become objects of computation. This does not mean the world itself is computable. It means we have found new representations that bring part of the world within the reach of computation.
-
-Let us set machine learning aside for now and talk about something else: why perception and cognition, concepts that touch everyone, map onto machine learning.
-
-
-## 2. The nature of human cognition: a lossy, compressed representation of the physical world
-
-### The endless properties of the physical world
-
-The physical world is continuous in time, in space and in its properties. Pick up any object and its measurable properties have no end: size, weight, temperature, color, smell, its place in someone's memory. These properties are tied to one another, forming a web whose edges cannot be seen.
-
-Bergson described reality as a continuous flow, *durée*, and observed that the intellect habitually cuts this flow into static frames and strings them together, pretending that this is motion. He called it the "cinematographic mechanism" of thought. From the start, cognition does not copy the world; it cuts it up and reassembles it.
-
-### The information-theoretic premise: what cannot be sensed cannot be known
-
-Cognition has to pass through information, and information has physical preconditions.
-
-First, **what cannot be sensed cannot be known.** Information must travel through some physical medium — light, sound, chemical molecules, vibration — to reach us. Without a medium there is no information; without information, no cognition.
-
-Second, **information is always lost on the way.** Every medium is subject to noise, attenuation and limited bandwidth.
-
-Third, **information cannot be separated from energy.** Transmitting and processing information costs energy, and energy is finite. We cannot obtain all the information for free.
-
-### The knower as matter: the limits on cognition
-
-Those who know the world are themselves made of matter, and these limits fall on us layer by layer.
-
-The first layer is the channel. The biologist Jakob von Uexküll coined the term *Umwelt*: every organism lives in a world drawn by its senses. A tick's world contains only the smell of butyric acid, body warmth and the touch of hair, and nothing else. We laugh at how small the tick's world is, but humans are no exception. As the *Zhuangzi* puts it: "The morning mushroom knows nothing of the turn from dusk to dawn; the summer cicada knows nothing of spring and autumn. These are the short-lived."
-
-The second layer is the number and range of channels. Humans have only a few senses, and each covers a narrow band of physical signals. Our ears hear roughly 20 Hz to 20 kHz; a dog hears the whistle we cannot. Our eyes see light from about 380 to 750 nanometers; a bee sees the ultraviolet we cannot. Our noses work with a few hundred kinds of olfactory receptors, and many molecules have no smell for us at all. Outside these narrow bands, the world is silent to us.
-
-The third layer is the physical substrate of the channels. Every sensation must eventually become a neural signal. Electrical signals are disturbed by noise as they travel; chemical signaling consumes energy. The brain is about two percent of body weight but uses roughly a fifth of the body's energy. The channels themselves also fail: they age, become diseased, and finally die.
-
-So perception is necessarily lossy and cannot fully reflect reality. Cognition is a further processing of perception, and lossy input cannot be processed into lossless cognition. What we know has never been the whole of the world.
-
-### Loss at every step from information to perception to cognition: cognition must be a compressed representation
-
-Information theory has a plain but rigorous result called the data processing inequality. If the world `$X$` is first perceived as `$Y$` and then processed into cognition `$Z$`, and cognition touches the world only through perception (so that `$X \to Y \to Z$` forms a Markov chain), then
+Since perception captures only part of the information in the world, and cognition is further processing of perception, can cognition make up for what was lost at the stage of perception? The data processing inequality in information theory answers this. Let the world be X, perception Y and cognition Z. If Z is derived only from Y, the three form a Markov chain X → Y → Z, and then
 
 ```math
-I(X;Z) \le I(X;Y)
+I(X;Z) \leq I(X;Y)
 ```
 
-That is, cognition contains no more information about the world than perception does. Each additional layer of processing can only preserve or reduce information about the source; it cannot create more out of nothing.
+Cognition contains no more information about the world than perception already did. Processing can make information more useful, but cannot create it out of nothing. The conclusion has a premise: in cognition, people also draw on memory and prior knowledge, and that knowledge came from past observations, so it amounts to another path to X and has to be counted. But however many paths there are, processing itself does not add information about X.
 
-Add one more fact: our memory and processing capacity are finite, and in the face of an endless world a finite capacity can hold only a compressed version of it. Put the two together and the conclusion is clear: cognition is necessarily a compression of the world.
+The data processing inequality, however, is about how much information there is, not about how easy it is to use. Processing does not add information about X, but it can change the form of that information so that part of it becomes easier to use. When an image passes through a trained network, there is no more information about its content than before, but the features related to its class become easier to separate, and a linear classifier can then draw distinctions it could not draw before. Whether information is present (availability) and whether it is easy to use (accessibility) are two different questions. Much of what deep learning offers comes from the second.
 
-What is compressed must be stored, and storage requires a medium. What we keep is not the world itself but its traces on some medium: the firing of neurons, words on paper, a photograph, a recording. **To build cognition is to build representation.** The medium to some extent determines what a representation can become: what can be written is kept as writing; what cannot is kept only in images, in movement, or in the memory of the body. I do not want to overstate this and say the medium determines everything. But at the very least it limits the forms a representation can take, and so affects what is kept and what is lost.
+Processed information must finally be kept on some medium: connections between neurons, words on paper, a photograph, a recording. Different media keep different things. A photograph keeps the distribution of light at one instant but loses time; writing can record every step of an argument but can hardly record a smell.
 
+Since loss is hard to avoid, the question is no longer whether loss can be avoided, but what kind of loss is acceptable, and whether, under equally lossy conditions, one representation can be judged better than another.
 
-## 3. What compression makes possible: representations that can be measured and compared
+## 3. Continuing: the bias of compression and how the fidelity of a representation is judged
 
-### The limit of compression: how far are we from it?
+Our subject is machine learning: how to reflect the language, music and images of this world in the cold numbers a machine can understand. That already limits our options, just as we cannot ask people to understand the circular language of the aliens in *Arrival*; the limits of physiology do not allow it. So what representations can be built from data structures such as vectors and graphs? Can these representations also have the properties of the things they are meant to represent? For instance, can we use or invent a data structure and build a representation that satisfies properties like these:
 
-Compression has a limit. Shannon proved in 1948 that the limit of lossless compression of an information source is its entropy. Lossy compression has a limit too: if we allow the reconstruction to be somewhat unlike the original, by no more than `$D$`, then the minimum amount of information needed is given by a curve called the rate–distortion function:
+Can it capture the opposition and unity of "love" and "hate", in their describable properties, to the same degree that language does?  
+Can it capture what blue and purple feel like as real vision delivers them to the senses?  
+Can it capture the difference in what the tears mean when a person weeps for joy and when a person sobs in grief?
+
+Nothing describes love and hate better than language, nothing stands for blue and purple better than color itself, and nothing conveys the feeling behind tears better than seeing the scene. Unfortunately, machines do not understand language, color or emotion: they have no language shaped by millions of years of evolution, no nervous system, and no knowledge of feeling. But we do not need to know whether a machine understands, just as we cannot feel what goes on in someone else's head. When a machine can speak, and can handle the complexity of color and emotion, the "intelligent behavior" it shows means this: we chose some data structure for the machine and built some representation, and within that representation the machine developed in a targeted way, to the point of showing reasoning abilities about language, images and emotion like those humans developed over the course of evolution.
+
+From endless properties, to limited perception, to the information left on a data structure, building a representation is always lossy compression, and lossy means the amount of information goes down. A second of fear may take a hundred words to describe and still not bring back the terror of the moment. A word can be encoded as a vector of tens, hundreds or even thousands of dimensions; the vector takes far more space than the word itself, but what it compresses is every context in which the word has appeared in the corpus, and only part of the statistical regularity survives. Humans trying to reconstruct reality and machines trying to reason in language face, at bottom, the same problem: how to keep and process as much information as possible with the data structures available.
+
+People can reflect reality through words, through notes, through color. For a machine you can, if you like, use vectors, and go further by transforming the space so that the vectors live somewhere other than Euclidean space. You need not even use vectors; a graph can serve as the medium. Different media and different processing lead to different ways of keeping information, and how much do they lose? That determines the direction and quality of the compression, and determines how distorted the representation is and how far it reflects the properties of reality.
+
+Since compression can go in many directions, it matters a great deal to evaluate how each direction affects the cognition a machine builds. Comparing compressions bears on how much information we are able to keep, but how should that be measured? Can information theory help? It might give us a chance at a fair evaluation!
+
+We need to talk about Shannon's rate-distortion function. Given an information source X and a function d that measures distortion, it gives a lower bound on the information needed for compression, provided the average distortion does not exceed D.
 
 ```math
-R(D) = \min_{p(\hat{x}\mid x):\ \mathbb{E}[d(x,\hat{x})] \le D} I(X;\hat{X})
+R(D) = \min_{p\left( \widehat{x} \mid x \right):\,\mathbb{E}\left\lbrack d\left( X,\widehat{X} \right) \right\rbrack \leq D}I\left( X;\widehat{X} \right)
 ```
 
-Because there is a limit, there can be compression that comes *closer*. Of any real compression we can ask: how far is it from the limit? And the very word "closer" is already a comparison. Compression has a limit, and the limit is a point of reference.
+Because d appears as a constraint, before we can speak of the limit of compression we must first decide what we use to measure distortion. With this lower bound, any actual compression can be compared against it: how far the information it uses is from the theoretical limit. Given two compression methods, we can also compare which is more economical at the same level of distortion.
 
-### The fidelity criterion: comparability requires a chosen ruler
+But there is no unique choice of d, because a function that measures distortion can be built in many ways. When comparing two images, for example, we can compute numerical differences pixel by pixel, compare the statistical distributions of color and texture, or ask a person whether the two look alike. Under these three standards, the same set of compression results may be ranked in completely different orders: an image shifted by a single pixel differs a great deal pixel by pixel, yet looks almost unchanged to the human eye.
 
-There is something easily skipped in the formula above: `$d(x,\hat{x})$`, the distortion function. It specifies what it means for a reconstruction to be "alike." Comparing point by point is one kind of likeness; comparing whole distributions is another; comparing how things look to the human eye is yet another. The world does not hand us this ruler. We have to choose it.
+How good a compression is depends on the function d, and that function can be constructed in many ways. Evaluation needs a ruler, but the ruler has to be chosen; evaluation can be fair, but the ruler is not unique.
 
-So the fuller statement is: compression has a limit, and with a chosen ruler, representations become measurable and comparable.
+Even once the ruler is chosen, the comparison of compressions may still be incomplete. If one compression is more economical and another more faithful, these two measures alone cannot rank them; there is only a partial order between them. To get a complete order we must choose once more: how much effort are we willing to spend, for the sake of fidelity, on constructing or expanding the capacity of the data structure?
 
-The point holds at a deeper level too. In 1969 Satosi Watanabe proved a theorem with a mischievous flavor, the Ugly Duckling theorem: if all possible properties are treated as equally important, then any two things share exactly the same number of properties. An ugly duckling and a swan are as similar, and as dissimilar, as two swans. Similarity is not something objects bring with them; it appears only when an observer gives certain properties a little more weight. That weight is the ruler.
+All of this can be written in one form. A representation can be seen as a mapping from the world (or from our perception of it) to some carrier space; to allow for uncertainty, the mapping is a conditional distribution p(z | x). The ruler is a functional defined on mappings: it takes a mapping and returns a score for how good it is. Building a representation means searching, within a family F of mappings chosen in advance, for the one the ruler L scores best:
 
-There is one more layer. Economy and fidelity often cannot both be had: one compression is more economical, another more faithful, and the two can only be partly compared. To produce a complete ranking we must choose again: how much more are you willing to spend for fidelity? Comparability is not carried by the representation itself. It depends on what your chosen ruler measures.
+```math
+f^{*} = \arg\min_{f \in F}L(f)
+```
 
-### Measurable is not computable: computability comes from a chosen scope
+Two things in this expression are chosen in advance: the range of mappings F and the standard of evaluation L. Most of the design in machine learning consists of choices made at these two places.
 
-If things can be compared, does that mean they can be computed? No. The sharpest example comes from compression itself. The length of the shortest description of an object is its Kolmogorov complexity, the ideal limit of compression. In general it is uncomputable. The limit exists and can be compared against, but it cannot be calculated.
+This expression, however, assumes that a representation can be written as an explicit mapping and that the standard of evaluation can be written out explicitly. A good part of human understanding still cannot be written in such a form.
 
-Where does computability come from, then? From a scope we draw in advance. Once we choose a class of admissible descriptions, the limit of compression within that scope becomes estimable and computable: the entropy under a given probabilistic model, for example, or the minimum description length within a given model class. The compression limit of the world itself cannot be computed. What can be computed is the part inside the scope we have drawn.
+## 4. Joining: seeing through a fertile fog, where more can be sensed than described
 
-This drawing in advance is what the opening of this essay called a setting: the guess made before seeing.
+Some problems already have mature means of description. The weight of an object, the orbit of a planet, the proportions of substances in a chemical reaction can all be written as numbers, symbols and equations, which anyone with the relevant training can read and check. Other problems are different. We can recognize an acquaintance in a crowd at a glance, yet cannot say which features let us do it; a melody makes us sad, but whether the interval, the rhythm or the harmony is responsible, the listener usually cannot say. The difficulty is not in the judgment itself, which has already been made and is usually right; it is in stating what the judgment rests on. Polanyi summed this up: we know more than we can tell.
 
-### A common vehicle for computing representations: mappings and functionals
+To explain this gap we need to distinguish two kinds of representation. One lives inside cognition, what remains of perception after processing; the other is an external description built with language, symbols and images, which can be written down, passed on and computed with. A description is an internal representation composed on some external medium: text is composed of words, equations of symbols. Transcribing an internal representation into a description is another lossy step. There is therefore a gap between our capacity to perceive and our capacity to describe, and the gap runs in two directions. On one side, mathematics and reasoning let us describe things we cannot perceive directly, such as four-dimensional space or a planet no telescope has yet seen. On the other, a good part of what we actually sense, and can even make judgments from, cannot be described explicitly.
 
-To compute with representations we naturally turn to mathematics. If representation is a single concept, its computability needs a single mathematical description. Set theory speaks of membership, statistics of uncertainty, category theory of transformations between structures. Here I use the word *mapping*: a representation is a mapping from the world (or from our perception of it) into some carrier space. To accommodate uncertainty, this mapping is best understood as a generalized stochastic mapping, a conditional distribution `$p(z \mid x)$`, of which a deterministic function is a special case.
+The development of language, symbols, mathematics and science has largely been a matter of narrowing the distance between what can be perceived and what can be described, bringing more of what is sensed into the range of what can be said, passed on and computed. Tools of knowledge accordingly fall into two kinds. One kind extends the range of perception: microscopes, telescopes and spectrometers give us information we could not get before. The other extends the capacity to describe: coordinates, calculus and probability let us build representations for phenomena that were hard to describe. The two kinds of tool pull each other forward.
 
-With this word, three concepts each find their place:
+In experienced people this gap is plain to see. A skilled jade carver can tell the quality of a stone by touch but cannot write down a complete rule for it; this is what Chinese calls something that "can be grasped but not put into words". A doctor glances at a CT scan and sees what matters about the lesion, yet finds it hard to state the grounds fully and concisely when teaching students. They do not lack the representation. It really exists in their cognition and reliably guides their judgment; it has simply not been transcribed into a description that can be handed to someone else.
 
-- a **representation** is a mapping;
-- a **ruler** is a functional defined on mappings: it takes in a whole mapping and returns a score;
-- **building a representation** means searching, within a family of mappings chosen in advance, for the one the ruler scores best.
+Let us reflect for a moment. What separates the jade carver from the apprentice, the doctor from the student? The amount of experience, years of trial, error and summing up. A representation, then, is not an end point. We have to keep iterating on and improving our own compression, so as to keep information, build representations that faithfully reflect reality, and guide the work in front of us. So why do we care so much about cognition and representation? Because a representation is the only thing we can check and pass on: the judgment in the carver's hands cannot be given to the apprentice, but a written rule can; and if we want a machine to judge like an expert, the most direct way is also to get the expert's understanding put into words first. Yet this concern may be a trap. For people, representation was never the goal; the goal is what matters, and representation is something we are forced to build in order to reach it. For a long time we searched eagerly for ways to build representations, trying to fit machines to the core of human expertise, and may have mistaken the means for the end. Deep learning took another road, and that is where we start next.
 
+## 5. Turning: read it a hundred times and the meaning appears, as the task forces out representation and understanding
 
-## 4. Where is the limit of compressed representation?
+Traditional machine learning methods mostly rely on features given by people in advance, and mainly handle the first kind of problem, the kind that can be described. Solving a task this way usually begins with a person deciding which features describe the object: area, location and age when predicting house prices; edges and corners when recognizing images. The model then learns the relationship between these features and the target. Symbolic AI went further, requiring people to write knowledge directly as rules and logic for the machine to reason from. In these methods, human understanding of a problem enters the model in the form of features and rules, and the ceiling of the model depends largely on how well people can describe the problem. PCA and kernel methods also learn representations, but in a strongly restricted form: PCA can only find linear subspaces, and the representation of a kernel method is set by the kernel a person chooses.
 
-### Describable problems and hard-to-describe problems
+For the second kind of problem, the limits of this route are obvious. Methods built on hand-crafted features can do face recognition, but they are limited by the features people can design. People cannot say how they recognize a face, so naturally they cannot write a complete set of features for recognizing one. What sets deep learning apart is that the representation itself becomes the thing that is learned. In image classification, we do not have to specify in advance which features a cat should have in an image; we provide a sufficiently flexible family of mappings and a standard of evaluation, and let the model learn, from many labeled images, a representation that is useful for classification.
 
-The world's problems fall roughly into two kinds. Some can be described clearly: the weight of an object, the orbit of a planet, the proportions of a chemical reaction. They can be written as symbols and equations. Others are hard to describe: why a face is this person's face, why a melody makes one sad, why a smell suddenly brings back a place. These are not nonexistent. It is just hard to find a medium that can hold them.
+Human design does not disappear; it moves. It moves from describing features to choosing data, constructing the range of mappings and setting the standard of evaluation. Learned representations are not free of limits either; the limits are simply a different set: whether the data contains the relevant structure, and whether the chosen mappings and standard can learn it. Within these limits, a model can make use of structure that people can sense but not state, even if the learned representation remains hard for people to interpret. What the representation approaches is no longer what people can say, but what the data contains.
 
-A description is, in fact, a combination on some medium of the representations stored in cognition: text combines words, equations combine symbols. And what cognition stores has already passed three lossy gates: sensation, processing, cognition. The capacity to describe is therefore bounded at both ends: by what cognition has kept, and by what the medium can combine.
+Two theoretical results support this route. The first is the universal approximation theorem: under certain conditions, a sufficiently wide neural network can approximate a large class of continuous functions on a compact (closed and bounded) set to arbitrary precision. This shows that the family of mappings formed by neural networks is in principle large enough; the kind of judgment people can sense but not state may well lie within it. The second is the manifold hypothesis: high-dimensional natural data such as images and sound are not spread evenly over the whole space but concentrate near structures of much lower dimension. A 256×256 color image has nearly two hundred thousand dimensions; a point picked at random in this space is almost always noise, and real photographs occupy a tiny part of it. If the hypothesis holds, there is no need to describe the data along every dimension of the original space; finding that low-dimensional structure is enough.
 
-### The limit of what can be represented is narrower than the limit of what can be perceived
+Universal approximation, however, only says that this family of mappings can hold the function we need. It does not say that the function can be found with finite data and computation, still less that the function found will generalize to unseen data. These last two problems are exactly what most of the design in machine learning deals with. The designs are spread across the components, data, network structure, training objective and so on, and each component handles one concrete problem in building a representation.
 
-This leads to a conclusion: **the boundary of what can be represented is narrower than the boundary of what can be perceived.** From perception to cognition to representation, each step loses something. Polanyi put it in one sentence: "We know more than we can tell." An old craftsman knows good timber with one touch but cannot write a complete rule for it; a physician sees what is wrong in a scan at a glance but struggles to state the grounds. This knowledge lives in perception without ever entering representation.
+## 6. Laying out: six positions in the design of a deep learning model
 
-The goal of representation, then, is to approach the boundary of perception. The history of language, notation, mathematics and science is, in a sense, a history of shortening this distance: bringing more of what is sensed into the range of what can be said, transmitted and computed.
+Back to the question at the start: why can we use a model yet not say why it is designed as it is? My answer is that what we learn along the technical path is what fills each position, while designing a model requires knowing what each position does. The earlier discussion of perception, description and compression offers one way to divide up these positions.
 
-### Both boundaries can move: extending perception, extending representation
+The three layers named at the beginning each have a counterpart in deep learning. The setting is the inductive bias, the assumptions made about a problem before seeing the data. The framework is the network architecture, which determines the structure in which information is organized and passed along. The image is the model structure, which determines how the representation produces the results we finally see. Beyond these three layers, three more positions run through the whole: data determines which part of the world the model can reach, the equivalent of the channel of perception; the loss function determines what counts as a likeness, the ruler from Section 3; and optimization determines whether the best mapping within the chosen family can actually be found, the process of solving.
 
-One more thing must be added: **the boundary of perception is not fixed.** It is set by channels, and channels can be extended. Microscopes, telescopes, spectrometers and gas sensors have opened new channels beyond the human senses, bringing what was invisible or odorless into perception.
-
-**Nor is the boundary of representation fixed.** Coordinates, calculus, probability: each new notation has made a class of previously inexpressible things describable.
-
-Seen this way, the history of human knowledge is a history of two kinds of tools taking turns to push forward: one extends the channels of perception, the other extends the capacity of representation. In the language of the previous section, the boundary of representational capacity is the boundary of the family of mappings available to us. What a family of mappings can represent determines how closely the best representation in that family can approach.
-
-With all this in hand, we return to machine learning.
-
-
-## 5. Breaking the limit: deep learning as an approximator of mappings
-
-### Traditional machine learning and AI: the describable range
-
-Traditional machine learning and artificial intelligence dealt mainly with the describable kind of problem. The quantitative kind is regression: turn one aspect of the world into numbers and find the relations between them. The qualitative kind is classification: cut the world into a finite number of classes and assign each thing to one. There is also symbolism: write knowledge as rules and logic and let the machine reason by them.
-
-They have something in common: **the representation is designed by people.** Which features to look at, how to combine them, by what rules to reason — all of this must first be described by a person. The boundary of these methods is therefore the boundary of human descriptive ability.
-
-### Modern deep learning: the hard-to-describe range
-
-What truly separates deep learning from them is not whether it does regression or classification, but that **the representation itself becomes the object of learning.** People no longer have to describe the features first; they only provide a family of mappings and a ruler, and leave the rest to the data.
-
-The weight of this becomes clear: a representation designed by people is bounded by human descriptive ability; a learned representation is not. What it approaches is no longer "what people can say," but "what the data contain."
-
-### Why approximation is possible: universal approximation and the manifold hypothesis
-
-There are two reasons this works.
-
-One is universal approximation. A sufficiently wide neural network can approximate a large class of continuous functions to arbitrary precision. In other words, this family of mappings is, in principle, large enough.
-
-The other is the manifold hypothesis. High-dimensional natural data such as images and sounds are not spread evenly through the whole space; they gather near low-dimensional structures. The world is high-dimensional, but the learnable structure is low-dimensional, so compression is possible.
-
-But keep in mind: universal approximation says only that this family of mappings *can contain* the answer. It says nothing about whether learning can *find* it, still less whether what is learned will *generalize*. Those depend on the setting, the ruler and the data, which is the subject of the next section.
-
-
-## 6. Deep learning, seen again: why particular designs succeed
-
-### Overview: from memorizing terms to understanding design
-
-We can now return to the question from the beginning: why are we so familiar with the terms of deep learning and yet still unable to use them, unable to design?
-
-My answer: what we remember is what fills each position; what a designer understands is what each position does. In the framework of cognition laid out above, every part of deep learning already has its place:
-
-| Element of cognition | Name in deep learning | What it decides |
+| Position | Counterpart in deep learning | Question it answers |
 |---|---|---|
-| Channel: what can be sensed can be known | Data | Which part of the world the model can see |
-| Setting: a scope drawn and weights assigned in advance | Inductive bias | What is assumed to matter before seeing |
-| Medium: the structure in which a representation is stored | Architecture | How information is compressed, passed and combined |
-| Imaging: how the world is rendered again from a compressed representation | Model structure | How the representation produces visible results |
-| Ruler: the chosen standard of likeness | Loss function and objective | What counts as alike, what counts as good |
+| Channel | Data | Which part of the world the model can reach |
+| Setting | Inductive bias | Before seeing the data, what is assumed to matter more |
+| Framework | Network architecture | In what structure information is compressed, passed and combined |
+| Image | Model structure | How the representation produces visible results |
+| Ruler | Loss function and objective | What counts as a likeness, what counts as good |
+| Solving | Optimization methods and training strategy | How to find the mapping the ruler scores best |
 
-Return to the three words from the opening. Data is the channel; it marks which part of the world the model can see. And choosing which data to use is itself a guess made before seeing, so together with inductive bias it forms the *setting*. Architecture is the medium of representation, the concrete design of the setting: the *framework*. Model structure decides how the world is rendered again from a compressed representation, and together with the ruler that judges the result, it is the *image*. Let us take them one at a time.
+This division makes it easier to locate what a technique is mainly dealing with, but the positions are not independent. Data augmentation both enlarges the data and writes in assumptions; inductive bias can be placed in the architecture or in the training objective; normalization is a layer in the architecture, but its effect shows up mainly in optimization; the loss function of a diffusion model follows largely from its model structure, yet the specific parameterization and the weights at different noise levels still have to be chosen. And some phenomena are hard, for now, to explain from any single position, such as why networks with far more parameters than samples can still generalize.
 
-### Data: the model's channel
+### 6.1 Data sets the range the model can reach
 
-Data is to a model what the senses are to a person. What cannot be sensed cannot be known; likewise, what is not in the data cannot be learned. A model's *Umwelt* is drawn by its data. A model trained on scans from one hospital lives in a world that ends with that hospital's machines and patients. The "out-of-distribution problem" of machine learning, a model encountering something outside its channel, is simply a direct consequence of "what cannot be sensed cannot be known."
+Training data sets the range of what a model can reach. A diagnostic model trained on images from one hospital covers only that hospital's equipment, imaging parameters and patient population. Used in another hospital, its performance often drops noticeably; this is the familiar out-of-distribution problem. Part of the reason is that the new hospital's data contains cases never covered in training, a direct instance in a model of "what cannot be sensed cannot be known". The other part is subtler: what the model relies on may not be features of the disease itself, but cues that hold only in the original hospital, such as a mark a particular machine leaves in the corner of the image, or imaging differences arising because severely ill patients tend to be scanned in a particular room. In the original hospital these cues are strongly correlated with the diagnosis; in another hospital the correlation disappears.
 
-But channels can be extended. Giving a model new senses — infrared, spectral, gas-sensor signals — pushes the boundary of its perception and lets it see what people cannot. This is the fundamental route by which machine learning can go beyond human perception, rather than merely approaching it.
+Since data sets the range, there are two ways to extend it. One is to add sources of information: with signals from infrared, spectral or gas sensors, a model can use information the human senses cannot obtain directly. The other is to use more of the information already in the data. A doctor usually uses a fundus photograph only to diagnose eye disease, while a deep learning model can predict from the same photograph age, sex and risk factors for cardiovascular disease. That information was in the photograph all along; people just did not use it.
 
-### Inductive bias: the model's setting
+### 6.2 Inductive bias determines what a model learns first from the data
 
-As we said, without that bit of weight there is no similarity; the Ugly Duckling theorem settles the matter. Machine learning has a theorem that echoes it from afar, the "no free lunch" theorem: if all possible problems are treated equally, no learning algorithm does better than random guessing on unseen data. Without bias there is no learning.
+The no free lunch theorem in machine learning states that if all possible target functions are treated equally, every learning algorithm performs, on average outside the training set, no better than random guessing. An algorithm does better on some class of problems because it makes some assumption about them, and that assumption happens to match the nature of the problems. Such an assumption is called an inductive bias. Without bias there is no learning.
 
-A convolutional network assumes that neighboring pixels are more related than distant ones, and that a cat moved to the left of the frame is still the same cat. A recurrent network assumes a sequence has an order and that each step follows the same rule. Contrastive learning, by choosing which transformations are allowed, specifies which differences can be ignored: allow color changes, and the model learns not to care about color.
+Common network structures all have such assumptions written into them. A convolutional network slides local kernels across the whole image and shares the same parameters at every position. This amounts to assuming that neighboring pixels are more closely related than distant ones, and that the same local pattern should be treated the same way wherever it appears in the image: a cat moved to the left of the frame is still that cat. The design has a history. Hubel and Wiesel found in the visual cortex of the cat that a single neuron responds only to edges of a particular orientation within a small patch of the visual field, while cells at higher levels are less sensitive to changes in position. Kunihiko Fukushima drew on this to propose the neocognitron, which recognizes shifted patterns through layer-by-layer local feature extraction and pooling; it is the forerunner of the convolutional network. A recurrent network updates the same state step by step along a sequence, using the same parameters at every step, which amounts to assuming that the sequence has an order and that the rule governing each step's change is the same.
 
-Inductive bias, then, is not an engineering compromise but a precondition of cognition. Designing a new model is largely a matter of choosing a new set of settings.
+Assumptions need not be written into the network structure. Contrastive learning treats two versions of the same image, produced by transformations such as cropping and color shifts, as a positive pair and requires their representations to be close. This amounts to declaring which differences should be ignored: if color shifts are among the allowed transformations, training will push the learned representation to be insensitive to color. That helps with recognizing object categories, but if the downstream task happens to be telling ripe fruit from unripe, the assumption becomes an obstacle.
 
-### Architecture: the medium of representation
+So an inductive bias is neither good nor bad in itself; it either fits the problem or it does not. Designing a new model is largely a matter of choosing a new set of assumptions: what we already know about this problem; whether that knowledge belongs in how the data is processed, in the structure of the network or in the training objective; and, when the problem changes, which assumptions will fail first.
 
-The medium limits what a representation can become. Architecture is the medium of representation: it specifies the structure in which information is compressed, passed on and combined.
+### 6.3 Architecture determines the structure in which information is extracted, organized and compressed
 
-A convolutional network builds upward from local receptive fields, layer by layer: edges and textures at the bottom, parts and wholes at the top. This structure was learned from the eye in the first place. Hubel and Wiesel found neurons in the cat's visual cortex that respond only to line segments of a particular orientation; Kunihiko Fukushima's Neocognitron, and later the convolutional network, carried forward this hierarchical idea.
+In a neural network, the architecture is the carrier of the representation: in what structure information is compressed, between which parts it passes, and how it is combined are all set by the architecture.
 
-U-Net encodes and then decodes: it compresses the input step by step into a low-resolution abstract representation, then restores it step by step. Its most elegant feature is the skip connection, which hands the detail of each compression layer directly to the corresponding restoration layer. Looking back to Section 2, this is almost an engineering answer to the data processing inequality: since each layer of compression loses something, leave a small path for the details that would be lost.
+U-Net is a good example. An encoder first lowers the resolution layer by layer, compressing the input into increasingly abstract features; a decoder then restores the resolution layer by layer. The design was first used for medical image segmentation, and segmentation makes two demands: knowing which tissue is in the image, which needs global, abstract information, and knowing exactly on which pixel a boundary falls, which needs local, detailed information. What the encoder gradually discards as it compresses is precisely the second kind. If the decoder could start only from the encoder's deepest layer, that layer would have to carry both kinds of information, and by the data processing inequality, detail already lost at depth cannot be recovered later. U-Net's answer is the skip connection, which passes the features of each encoder layer directly to the corresponding decoder layer.
 
-The Transformer uses attention to let each position decide, based on content, which other positions to relate to. What it relaxes is precisely the convolutional network's setting that "neighbors are more related": connections are no longer fixed in advance by position but left to the data.
+The Transformer deals with a different problem. Convolutional networks assume that neighboring positions are more related, but in many tasks the important relationships are not between neighbors: a pronoun in a sentence may refer to a noun much earlier, and two objects in an image may be related across the whole frame. The attention mechanism computes, from the content of the input, a weight between each position and every other position, and information is gathered across positions according to these weights. The connections between positions are then no longer fixed in advance by distance but decided by the content of the input. What it relaxes is exactly the convolutional assumption that neighbors are more related. Positional encodings and attention masks still place constraints on those connections, of course.
 
-One more point: architecture and model structure, discussed next, are two independent positions. The same generative principle can be paired with different architectures; diffusion models, for example, can use either a U-Net or a Transformer. One reason people feel dizzy at the number of terms is that these two positions get mixed together.
+Architecture and model structure, discussed next, are two positions that can be considered separately. Architecture concerns how information is organized inside the network; model structure concerns what the whole problem is modeled as. The same modeling approach can be implemented with different architectures: the denoising network of a diffusion model can be a U-Net or a Transformer. The two also constrain each other; an autoregressive language model, for instance, requires that each position in the architecture use only the information before it.
 
-### Model structure: the principle of imaging
+### 6.4 Model structure determines how a representation produces visible results
 
-The value of a representation lies in its ability to approximate the world and to render the world again from compressed form. Model structure specifies the principle of this "imaging."
+For a generative model, a representation must not only summarize the data but also be able to generate it again. Model structure specifies how the image is formed, the path from representation to generated result. Different generative models make different assumptions about how the data came about, and these lead to different learning tasks.
 
-A **variational autoencoder (VAE)** first compresses the input into a low-dimensional latent variable and then reconstructs the input from it. Its training objective is
+The variational autoencoder assumes the data is generated from a set of latent variables. An encoder compresses the data into a distribution over latent variables, a decoder reconstructs the data from them, and the training objective is the evidence lower bound:
 
 ```math
-\log p(x) \ge \mathbb{E}_{q(z\mid x)}\big[\log p(x\mid z)\big] - \mathrm{KL}\big(q(z\mid x)\,\|\,p(z)\big)
+\log p(x) \geq \mathbb{E}_{q(z \mid x)}\left\lbrack \log p(x \mid z) \right\rbrack - D_{KL}\left( q(z \mid x) \parallel p(z) \right)
 ```
 
-The first term governs how faithful the reconstruction is; the second, how much information the representation takes up. Is this not the tension from Section 3, economy against fidelity? The later β-VAE simply puts a weight between the two terms. That weight is the trade-off we said must be chosen again in order to produce a complete ranking.
+The first term measures whether the data reconstructed from the latent variables resembles the original; the second measures how far the encoded distribution departs from the prior, and is related to how much information about the data the latent variables retain. The trade-off between the two terms is exactly the economy and likeness of Section 3. β-VAE puts an adjustable weight in front of the second term, so that how strongly the representation is compressed becomes a quantity that can be chosen explicitly.
 
-A **diffusion model** adds noise to data step by step until it becomes pure noise, then learns to remove the noise step by step. To generate, it starts from noise and recovers an image little by little. What it learns is how to bring an image back into view when the information has been buried under noise.
+Diffusion models make a different assumption. Add noise to the data step by step, and after enough steps the data becomes pure Gaussian noise; so if we learn to reverse each step, we can start from noise and generate data step by step. The noising process is known, so during training we can freely construct samples at any noise level and have the model estimate, at each level, the noise that was added. At generation time we start from pure noise and repeatedly remove the noise the model estimates, gradually arriving at an image.
 
-**Flow matching** learns a continuous path from a simple distribution to the data distribution, like a wind that slowly blows noise into data. Generation here is not a single leap but a continuous deformation.
+Flow matching takes yet another approach to generative modeling. It sets up a time-dependent probability path between a simple distribution and the data distribution, and the model learns the velocity field along this path: given a moment in time and the sample's current position, it predicts in which direction and how fast the sample should move. At generation time we take a sample from the simple distribution and solve an ordinary differential equation along the learned velocity field, and the sample is transported continuously into the data distribution.
 
-Three model structures, three principles of imaging: reconstruction after compression, recovery through denoising, transport along a path.
+Faced with a new kind of data, then, besides choosing an architecture we also have to consider which assumption about the generative process better fits the nature of that data.
 
-### Objectives and loss functions: the ruler of fidelity
+### 6.5 The loss function determines what kind of result counts as good
 
-The loss function is the chosen ruler of Section 3.
+The loss function is the ruler from Section 3. Choosing a loss function is choosing what kind of result counts as good.
 
-Mean absolute error and mean squared error compare output and answer point by point; the likeness they choose is numerical closeness. Such rulers show their temperament when generating images: behind one blurry photo there may be several sharp ones, and mean squared error rewards their mean, mean absolute error their median, neither of which is any one of them. Many sharp faces stacked together make one blurry face. This is not a failure of optimization. The ruler was chosen that way.
+The consequences of choosing the wrong ruler are easy to see in tasks such as image super-resolution. A low-resolution image has lost a great deal of detail, and many high-resolution images could correspond to it, each of them plausible. If we train a deterministic model and measure it with mean squared error, its optimal output is the conditional mean of all possible results; with mean absolute error, it is the pixel-wise conditional median. Neither statistic need correspond to any real sharp image. The conditional mean averages the possible results together, the details cancel out, and the result looks blurry; the pixel-wise median takes a value at each pixel separately, and the image assembled from them may likewise belong to no plausible result. Blurry output here is not necessarily a sign of insufficient training; it may be that the ruler's optimum is itself blurry.
 
-KL divergence compares not individual points but whole distributions. The likeness it chooses is agreement in a statistical sense.
+If what we care about is the distribution rather than individual samples, we need a ruler that compares distributions, and KL divergence is the most commonly used. It is asymmetric, and when the model family cannot fit the data distribution exactly, the two directions give results of different character. When the model distribution is measured against the data distribution, assigning near-zero probability where data exists is very costly, so the optimal model tends to cover every part of the data, even at the price of putting probability where there is none. In the other direction, putting probability where there is no data is penalized, so the optimal model tends to concentrate on a single mode of the data and miss the others. Even after deciding to compare distributions, we still have to choose the direction.
 
-As for the "alchemical" choices mentioned at the start — learning rate, initialization, normalization — they too have a common place in this framework. They decide whether the search for the best mapping, within the chosen family of mappings, can proceed stably and arrive. They are not each a law unto themselves; they all serve the same task. The impression of alchemy comes from not seeing this shared task, not from these choices lacking reasons.
+### 6.6 Optimization determines whether the best mapping in the chosen family can be found
 
-To choose a loss function is to choose what "alike" means in the model's eyes. Data cannot make this choice for you. It depends on what you want to see.
+Once the range of mappings and the standard of evaluation are chosen, one separate question remains: how to actually find, within that range, a mapping that scores well. Learning rates, initialization, normalization and the various training strategies all deal with this question. The learning rate decides how far each step moves along the gradient: too large and it oscillates around the optimum, too small and it never gets there. Initialization decides where to start: a poor initialization makes signals grow or shrink layer after layer in a deep network, so that training is in trouble before it begins. Normalization keeps the scale of each layer's inputs within a suitable range and makes optimization more stable.
 
-### Example one: latent diffusion models
+Seeing them as part of the solving problem helps in understanding what each one does, but it does not entirely dispel the impression of alchemy. Our understanding of how deep networks train really is limited, and many choices have no clear theoretical answer and can only be settled by experiment.
 
-Latent diffusion models, the basis of Stable Diffusion, use nearly all five positions above.
+### 6.7 Example: latent diffusion models
 
-Their **data** are vast numbers of images and the text describing them; the world they can draw ends where these images and texts end.
+Latent diffusion models are the basis of Stable Diffusion.
 
-Their **setting** is that images have local spatial structure, and that the meaning of an image can be stated in words.
+Their data is hundreds of millions of images and the text describing them. What the model can generate stays broadly within the range these image–text pairs cover, though it can combine elements already present in the data into new pictures. Its central setting is that language can describe part of the content of an image, so the representation of text can serve as a condition for generating images. And precisely because text describes only part, one prompt can correspond to many different images, which is where the diversity of the results comes from.
 
-Their **imaging** layers two principles. A VAE first compresses the image into a low-dimensional latent space, and diffusion then takes place in that latent space. Why not diffuse directly on pixels? Because pixel space is too high-dimensional and too costly, and most pixel-level detail does not matter for what the picture depicts. This step is the engineering form of "compression has a limit" and of the manifold hypothesis: first compress onto the learnable low-dimensional structure, then learn inside it.
+Its most distinctive design is that diffusion does not run in pixel space. A 512×512 color image has nearly eight hundred thousand dimensions; denoising in pixel space for dozens or hundreds of steps is expensive, and most pixel-level detail has little to do with what the image depicts. A latent diffusion model therefore first trains an autoencoder that compresses images into a latent space of much lower resolution, runs diffusion in that latent space, and finally has the decoder turn the generated latents back into an image. The autoencoder is responsible for keeping perceptually important detail; the diffusion model only has to handle the semantics and composition of the picture in the compressed space.
 
-Their **architecture** is a U-Net, with cross-attention injecting the text representation so that language becomes the condition for imaging.
+In terms of architecture, the denoising network is a U-Net, and cross-attention injects the representation of text into each of its layers, making language a condition of the image. The standard of evaluation has two parts: the diffusion model is trained with the mean squared error of its noise prediction; the autoencoder adds perceptual and adversarial losses to the reconstruction error, to avoid the blur that pure pixel-wise comparison brings.
 
-Their **ruler**, in the diffusion part, is the mean squared error of predicted noise; in the compression part, it combines reconstruction error, perceptual similarity and an adversarial judge, specifically to avoid the blur that point-by-point comparison produces.
+The model's results come from choices at several positions working together: the way of compressing, the generative process, the way conditions are introduced and the standard of evaluation each solve part of the problem. To design a similar model for another kind of data, such as 3D structures or audio, one can check, item by item, whether the assumptions behind these choices still hold for the new data.
 
-Every part of this system finds its place and its reason in the framework above. Its success is not the luck of alchemy but the coordination of a set of settings, a medium, an imaging principle and a ruler.
+### 6.8 Example: language models
 
-### Example two: language models
+A language model trained only on text does not encounter direct observations of the physical world but people's descriptions of it. This text has already passed through three stages, human perception, cognition and description; it is the describable part of human understanding. The channel of a language model lies within the range of human descriptive ability.
 
-Language models are another combination.
+This does not mean a language model can only repeat what has already been written. Many relationships that were never stated explicitly can be inferred from a large body of text, just as someone who has read enough books can answer questions the books never answered directly. But however much is inferred, the material of the inference comes from what was written down. What was never written, or cannot be written, such as what a particular smell feels like or the judgment in a craftsman's hands, is not in its channel.
 
-Their **data** are text written by people. And as Section 4 said, text is precisely the medium of what humans *can represent*. So the channel of a language model is exactly the boundary of human representational capacity: the world it can reach is at most the world that has been written down.
+An autoregressive language model factorizes the joint probability of a piece of text into conditional probabilities, token by token:
 
-Their **setting** is that text can be predicted from left to right, one unit at a time, and that a word's meaning is determined by the words around it.
+```math
+p\left( x_{1},\ldots,x_{T} \right) = \prod_{t=1}^{T}p\left( x_{t} \mid x_{< t} \right)
+```
 
-Their **architecture** is the Transformer, using attention to decide which parts of the context relate to one another.
+The factorization is exact mathematically; any distribution can be written this way. The real setting lies in choosing the left-to-right order and making next-token prediction the whole of the learning task. At the same time, letting context determine the representation of a word corresponds to the distributional hypothesis in linguistics: the meaning of a word is determined by the words around it.
 
-Their **ruler** is the cross-entropy between the predicted next unit and the actual text. This ruler has a peculiar property: to predict well what a person will write next, the model must preserve every distinction that affects what people write, reasoning, intention and knowledge among them. A goal that looks as narrow as can be thus inherits the ways in which all its writers carve up the world.
+Predicting the next token is a formally very simple objective, but what determines the next token is not simple. What a sentence says next depends on grammar, on facts stated earlier, on where the argument has got to, and on what the author is trying to achieve. To predict well, a model has to distinguish internally the differences that change what comes next, and reasoning, intention and knowledge are among them. Since knowledge, reasoning and intention all affect how text is produced, learning the process that produces text may also involve modeling these factors and the relations among them. Still, accurate prediction of text does not show that the model's internal representation shares the structure of human cognition; different internal structures can give similar predictions, and that is a question for interpretability research.
 
-It has its limit too. A language model's loss has a floor that no amount of scaling can lower, which can be roughly understood as the entropy of text itself. This is exactly the limit of compression; and whatever lies outside text, every feeling never written down or impossible to write, lies outside its channel.
+The objective also has its limit. Even if the model learned the true conditional distribution perfectly, the next token would still be uncertain: after the same preceding text, people really might write different things. This uncertainty, the conditional entropy of the next token given the preceding text, is a lower bound on the prediction loss that no model, however large, can get below. It is the limit of compression on this channel. Observations beyond text can reduce part of the uncertainty, but the randomness of writing itself remains.
 
+This limitation of language models connects to the human perception discussed in Section 2: observations beyond text are exactly the part that people obtained through the senses but did not manage to write down.
 
-## Closing the loop: from cognition to deep learning, and back
+## 7. Closing: what machine learning suggests about how people learn
 
-### What cognitive science and neuroscience gave deep learning
+So far we have borrowed human cognition to understand machine learning; the borrowing can also run the other way. Neuroscience has a good deal of related work. In 1961 Barlow proposed the efficient coding hypothesis, that sensory systems encode signals so as to reduce redundancy, passing as much information as possible with as little neural activity as possible; this amounts to saying that biological perception is itself doing compression. In 1999 Rao and Ballard proposed a predictive coding model of the visual cortex: neurons at higher levels continually predict the activity at lower levels, and only the error between prediction and reality is passed upward and used to correct the higher-level representation. This is structurally very close to machine learning methods built on prediction.
 
-This framework was not tailor-made for machine learning. It applies equally to biological cognitive systems, and historically the inspiration has run in both directions.
+These similarities do not show that brains and neural networks work by the same mechanisms. What they show is that both build representations with limited information and limited resources, and face the same kind of problem.
 
-The hierarchical structure of the visual cortex inspired the convolutional network. In 1961 Barlow proposed the efficient coding hypothesis: the task of a sensory system is to encode external stimuli with as little redundancy as possible. Biological perception, in other words, is itself a compressor. In 1999 Rao and Ballard proposed predictive coding: the cortex continually predicts the next input and passes upward only what it predicted wrongly. This is strikingly similar in structure to learning methods built on prediction.
+Since the problem is the same, some conclusions from machine learning can also be used to look at how people learn. As Section 6 put it, what we learn along the technical path is what fills each position; understanding what each position does amounts to building, for knowledge itself, a representation that generalizes to new problems. Human cognition carries inductive biases too: we always understand new phenomena through existing knowledge, and the structure of that knowledge decides how we will interpret them. Bias cannot be removed, but it can be noticed. Only by knowing which assumptions we have made can we know where to revise when we meet something our old knowledge cannot explain.
 
-Channel, compression, setting, ruler: these are not only parts of machine learning but parts of biological cognition. That the same framework holds for both systems suggests, indirectly, that it was not built for machine learning alone.
+### 7.1 Learning only from demonstrations never covers your own mistakes
 
-### What learning theory suggests about how we learn
+What follows borrows a few terms from machine learning to discuss human learning. It takes only their structural similarity and makes no claim that the mechanisms are the same.
 
-In the other direction, machine learning can offer people a reference for their own learning. A model that only memorizes its training examples fails on new ones; a model that generalizes has learned the structure behind the examples.
+Reinforcement learning distinguishes two sources of experience. On-policy learning uses experience produced by the learner acting according to its own current way of doing things; off-policy learning uses experience produced by some other policy, such as an expert's demonstrations.
 
-People are the same. The technique-centered way of learning described at the start remembers what fills each position. The way this essay hopes to encourage is to understand what each position does.
+Reading a textbook, studying worked examples, asking an AI directly for the solution to a problem: all of these are off-policy learning. What one sees is the path taken by a more mature way of doing things. This kind of learning is efficient; good experience comes cheaply. But research on imitation learning points out its cost. An expert's demonstrations contain only the states an expert would pass through, not the states a learner enters after making a mistake. The learner can learn very well what to do in every demonstrated state, but once a single step goes astray in their own attempt, they are in a state the demonstrations never covered, do not know what to do there, and so drift further. Errors accumulate this way.
 
-**Bias cannot be avoided, but it can be noticed.** Without bias there is no learning, and human cognition carries bias too. A good learner differs in knowing what their bias is and where it will fail.
+Solving problems yourself, deriving things yourself, writing code yourself: this is on-policy learning. The states you pass through are determined by your current knowledge and habits, and the mistakes that appear are the ones you actually make, so what you learn is precisely what to do in the places you will really end up. It is slow and costly, but it covers the distribution you will actually meet when solving problems on your own.
 
-**The boundaries can be pushed.** Both boundaries, of perception and of representation, can be pushed outward. Machine learning is the newest tool for pushing them, and will not be the last.
+The DAgger algorithm in imitation learning combines the two: first let the learner act by its own policy, then have the expert label the correct action in the states the learner actually reached, and add those labels to training. For human learning, this means trying independently first and then asking a teacher or an AI to point out problems in the work you actually produced, rather than asking for a model answer at the outset.
 
-#### Lesson one: how to learn — on-policy and off-policy
+### 7.2 Following a derivation and producing one are two different abilities
 
-The two concepts below are terms from training models. Borrowed to look at human learning, they are not exact, but they make a point clearly.
+This happens often when reading a textbook: you follow a derivation line by line, understand every step, can even say why each step holds; then you close the book and try it yourself, and by the second step you no longer know how to go on.
 
-Reinforcement learning distinguishes on-policy from off-policy learning. The difference is not in what is learned but in where the experience comes from: on-policy learning uses experience generated by one's own current behavior; off-policy learning uses experience generated by some other behavior.
+The training of sequence models has a corresponding phenomenon. Autoregressive models are usually trained with teacher forcing: at every step the input is the correct preceding text from the training data, and the model only has to learn to predict the next token given correct context. At generation time no correct context is available; each step's input is the model's own output from the previous step. Once one step goes wrong, the subsequent inputs fall in a distribution rarely seen during training, and the error grows. This mismatch between training and use is called exposure bias: during training, the model's inputs never contain its own mistakes.
 
-Reading a textbook, studying worked examples, asking an AI for the answer: these are off-policy. What we see is the path taken by a behavior better than our own. Such learning is efficient, because good experience comes cheaply. But it has a cost, which imitation learning states plainly: an expert never goes where the learner will go wrong. The demonstrations contain only correct states, none of the states that follow your mistakes. So once you try it yourself and drift by one step, you are in a situation never demonstrated, and from there you drift further. This is compounding error.
+Following a derivation in a book is learning under teacher forcing. The book supplies the correct context at every step, and the reader's task is to judge why the next step holds. That is real understanding, but only half of it. The other half, which independent derivation requires, is choosing the next step yourself when the preceding steps were written by you and may be wrong, noticing that you have gone astray, and backing up. Reading derivations alone never exercises this half. The gap between understanding and being able to derive has the same structure as exposure bias: the conditions of the input during learning differ from the conditions during independent use.
 
-Working problems, deriving things yourself, writing code that fails and going back to fix it: these are on-policy. The experience comes from your own behavior, and so do the mistakes, which means what you learn is precisely what to do in the places you will actually reach. It is slow and costly, but it covers the distribution you will really encounter.
+Scheduled sampling is a training method aimed at exposure bias: early in training the model mostly uses correct context, and the proportion of its own outputs is then raised gradually. Applied to human learning, this means first understanding a derivation, then covering a few steps and filling them in yourself, gradually covering more, until you can carry out the whole derivation on your own.
 
-The two are not either-or. Imitation learning has a classic compromise called DAgger: let the learner act by its own policy, then ask the expert what the right action would have been in the states the learner actually reached, and add these labels to training. In a learner's terms: asking an AI "how do I solve this problem" is off-policy; solving it yourself first, then bringing your own attempt and asking "why was this step wrong" is having the expert label the path you walked. The first teaches you someone else's answer; the second teaches you how to find your way out of your own mistakes.
+What the two examples share is that the states passed through during learning are produced by the correct way of doing things, while the states passed through in use are produced by one's own way. A learner who only watches demonstrations has never seen the places where they themselves would go wrong; someone who only follows correct derivations has never practiced carrying on from their own mistakes. The remedy points the same way in both: let your own way of doing things into the training.
 
-So the answer to how one should learn lies not in whether to use textbooks or AI, but in where the experience comes from: first let your own behavior generate experience, then let a better behavior correct it.
+Understanding a technique is the same. Reading its definition and designing something yourself for a new problem are two different abilities.
 
-#### Lesson two: why you understand a derivation but cannot reproduce it — teacher forcing
+## Coda
 
-Almost every learner has had this experience: following a derivation in a book line by line, understanding every step; then closing the book and getting stuck at the second step. This is not an illusion. A phenomenon from training sequence models explains it.
+This essay started from how people know the world. It discussed the limits of perception, the lossiness of representation, and why the quality of a representation can only be compared under a standard chosen in advance, and then mapped this discussion onto the components of deep learning. Setting, framework and image, together with data, ruler and solving: most techniques in deep learning can be understood by placing them in these positions.
 
-The most common way to train a model that generates step by step is called teacher forcing: at every step the correct previous step is fed to the model, which learns only "given the correct prefix, what comes next." This trains quickly and stably. But at generation time no one feeds it the correct prefix; it sees its own previous output, and once that output deviates even slightly, it is in a situation never seen in training. This mismatch between training and use is called exposure bias: the model has never been exposed to its own mistakes.
+What these choices have to answer is how, with limited perception and limited representation, to see as much of the world as possible. The question existed before machine learning, and people have always answered it with the senses, with language and with mathematics. Deep learning offers a new way of answering it, letting part of what could not be said be built into representations too. Whether building an effective representation amounts to understanding the phenomenon, and, when two models with entirely different internal structures give the same results on the same data, which part of the world each of them has grasped, are questions this essay leaves unanswered.
 
-Following a derivation line by line is exactly teacher forcing. At every step the book hands you the correct previous line, and what you learn is "given the correct prefix, why the next step holds." This is real understanding, but only half of it. The other half is whether, when the prefix is your own and possibly wrong, you can keep going, notice that you have gone astray, and find your way back. The book has never let you practice that half.
+## Acknowledgments
 
-One remedy for exposure bias is scheduled sampling: during training, gradually feed the model less of the correct prefix and let it continue more and more from its own output. A learner can do the same: read through once with the book, then cover the next few lines and derive them, then cover more, until the book is closed and you derive the whole thing from the start. Understanding is the ability you have when fed the correct prefix; deriving is the ability you have when exposed to your own output. The distance between them is exposure bias.
-
-These two concepts describe two sides of the same thing. The off-policy learner has never seen where they will go wrong; the teacher-forced learner has never practiced continuing from their own mistakes. The remedy points the same way: let your own behavior enter the training.
-
-
-### Coda
-
-Return to the three words from the opening. A setting is the guess made before seeing; a framework is the guess given concrete form; an image is what the design allows you to see.
-
-Every technique in deep learning is a set of choices made at these three levels. Once this is understood, what lies before you is no longer a list of terms to memorize, but a set of choices that can be examined, replaced and redesigned.
-
-And what these choices are doing together is something much older than machine learning: with limited perception and limited representation, seeing as much of the world as we can.
+My thanks to Prof. Martin Zhang of CMU 02-620 Machine Learning for Scientists for his deep grounding in statistical learning and his clear, accessible teaching; to Prof. Bhiksha Raj of CMU 11-685 Introduction to Deep Learning for generously sharing a panoramic view of deep learning's history, theory and technical detail; and to Prof. Matt Gormley and Prof. Aran Nayebi of CMU 10-623 Generative AI for taking apart and teaching the theory and techniques behind generative AI and its many fast-moving models.
 
 ## References
 
@@ -357,13 +276,11 @@ And what these choices are doing together is something much older than machine l
 - Shannon, C. E. (1948). A mathematical theory of communication. Bell System Technical Journal, 27, 379–423, 623–656.
 - Shannon, C. E. (1959). Coding theorems for a discrete source with a fidelity criterion. IRE National Convention Record, 7(4), 142–163.
 - Cover, T. M., & Thomas, J. A. (2006). Elements of Information Theory (2nd ed.). Wiley.
-- Watanabe, S. (1969). Knowing and Guessing: A Quantitative Study of Inference and Information. New York: Wiley.
-- Kolmogorov, A. N. (1965). Three approaches to the quantitative definition of information. Problems of Information Transmission, 1(1), 1–7.
-- Rissanen, J. (1978). Modeling by shortest data description. Automatica, 14(5), 465–471.
 - Polanyi, M. (1966). The Tacit Dimension. Garden City, NY: Doubleday.
 - Cybenko, G. (1989). Approximation by superpositions of a sigmoidal function. Mathematics of Control, Signals and Systems, 2(4), 303–314.
 - Hornik, K. (1991). Approximation capabilities of multilayer feedforward networks. Neural Networks, 4(2), 251–257.
 - Bengio, Y., Courville, A., & Vincent, P. (2013). Representation learning: A review and new perspectives. IEEE Transactions on Pattern Analysis and Machine Intelligence, 35(8), 1798–1828.
+- Poplin, R., et al. (2018). Prediction of cardiovascular risk factors from retinal fundus photographs via deep learning. Nature Biomedical Engineering, 2(3), 158–164.
 - Wolpert, D. H. (1996). The lack of a priori distinctions between learning algorithms. Neural Computation, 8(7), 1341–1390.
 - Hubel, D. H., & Wiesel, T. N. (1962). Receptive fields, binocular interaction and functional architecture in the cat’s visual cortex. Journal of Physiology, 160(1), 106–154.
 - Fukushima, K. (1980). Neocognitron: A self-organizing neural network model for a mechanism of pattern recognition unaffected by shift in position. Biological Cybernetics, 36, 193–202.
@@ -377,7 +294,8 @@ And what these choices are doing together is something much older than machine l
 - Lipman, Y., et al. (2023). Flow matching for generative modeling. ICLR.
 - Chen, T., Kornblith, S., Norouzi, M., & Hinton, G. (2020). A simple framework for contrastive learning of visual representations. ICML.
 - Rombach, R., et al. (2022). High-resolution image synthesis with latent diffusion models. CVPR.
-- Hoffmann, J., et al. (2022). Training compute-optimal large language models. arXiv:2203.15556.
+- Harris, Z. S. (1954). Distributional structure. Word, 10(2–3), 146–162.
+- Firth, J. R. (1957). A synopsis of linguistic theory, 1930–1955. In Studies in Linguistic Analysis (pp. 1–32). Oxford: Blackwell.
 - Barlow, H. B. (1961). Possible principles underlying the transformations of sensory messages. In Sensory Communication (pp. 217–234). MIT Press.
 - Rao, R. P. N., & Ballard, D. H. (1999). Predictive coding in the visual cortex. Nature Neuroscience, 2(1), 79–87.
 - Williams, R. J., & Zipser, D. (1989). A learning algorithm for continually running fully recurrent neural networks. Neural Computation, 1(2), 270–280.
