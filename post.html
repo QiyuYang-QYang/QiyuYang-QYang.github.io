@@ -99,16 +99,6 @@ article .prose .katex-display { width:max-content; margin:auto; }
   article.zh .prose th:nth-child(2) { min-width:6em; }
 }
 
-article .timelines { margin:2em 0; padding:20px 0 24px; border-block:1px solid var(--blue); color:var(--blue); font:14px/1.55 var(--font-body); }
-.timelines figcaption { display:flex; justify-content:space-between; align-items:center; font-weight:600; }
-.timelines button { color:inherit; cursor:pointer; }
-.timelines figcaption button { font:inherit; background:none; border:0; text-decoration:underline; text-underline-offset:4px; padding:6px; }
-.prose .timelines p { color:var(--muted); font-size:14px; margin:4px 0; }
-.timelines div { display:grid; gap:3px; grid-template-columns:repeat(12,1fr); margin:18px 0 6px; }
-.timelines div button { height:40px; padding:0; background:transparent; border:1px solid; }
-.timelines div button[aria-pressed=true] { background:currentColor; }
-.timelines div button:focus-visible { outline:2px solid var(--red); outline-offset:1px; }
-.timelines output { font-variant-numeric:tabular-nums; white-space:pre-wrap; }
 article:not(.zh) h1 { font-family:Georgia,serif; letter-spacing:-.045em; }
 article.zh h1 { font-size:clamp(26px,6.6vw,44px); }
 article.zh .subtitle { display:block; }
@@ -187,7 +177,6 @@ Promise.all([
       float.hidden = true;
       side.className = "label"; side.removeAttribute("role"); side.removeAttribute("aria-label"); side.textContent = "Writing";
     }
-    if (w.pair === "representation") addTimelines(el,w.lang === "zh");
     buildToc(el);
     const g = groups.indexOf(w.pair || w.slug), lang = prefLang() || w.lang;
     const newer = g > 0 && inGroup(groups[g - 1], lang), older = g < groups.length - 1 && inGroup(groups[g + 1], lang);
@@ -214,52 +203,6 @@ Promise.all([
       chapters.focus();
     }
   });
-  function addTimelines(article, zh) {
-    const first = article.querySelector(".prose h2");
-    if (!first) return;
-    const fig = document.createElement("figure");
-    fig.className = "timelines";
-    const copy = (cn,en) => zh ? cn : en;
-    const original = ["010101010101","000111111000"];
-    fig.innerHTML = `<figcaption>${copy("图 01　十二秒钟","Fig. 01　Twelve seconds")}
-      <button type="button">${copy("复原","Reset")}</button></figcaption>
-      <p>${copy("每格一秒。点按任意格切换动静，蓝色表示静止。","One second per cell. Select a cell to toggle it. Blue means still.")}</p>`;
-    const reset = fig.querySelector("button");
-    original.forEach((bits,i) => {
-      const name = i ? "B" : "A";
-      const row = document.createElement("div");
-      const out = document.createElement("output");
-      const cells = [...bits].map((bit,j) => {
-        const cell = document.createElement("button");
-        cell.type = "button";
-        cell.setAttribute("aria-label", name + copy(" 第"+(j+1)+"秒静止"," still at second "+(j+1)));
-        cell.onclick = () => {
-          cell.setAttribute("aria-pressed",cell.getAttribute("aria-pressed") !== "true");
-          update();
-        };
-        row.append(cell);
-        return cell;
-      });
-      function update() {
-        let total=0, streak=0, longest=0;
-        for (const cell of cells) {
-          if (cell.getAttribute("aria-pressed")==="true") { total++; streak++; }
-          else streak=0;
-          longest=Math.max(longest,streak);
-        }
-        out.textContent = name + copy("　合计 "+total+" 秒　最长连续 "+longest+" 秒","   Total "+total+" s  /  Longest run "+longest+" s");
-      }
-      function restore() {
-        cells.forEach((b,j) => b.setAttribute("aria-pressed", bits[j]==="1"));
-        update();
-      }
-      reset.addEventListener("click",restore);
-      restore();
-      fig.append(row,out);
-    });
-    const anchor = first.parentElement.querySelector("p:nth-of-type(5)");
-    if (anchor) anchor.after(fig);
-  }
   function buildToc(el) {
     observer?.disconnect();
     setMenu(false);
