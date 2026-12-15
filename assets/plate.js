@@ -1,8 +1,7 @@
 // A single ink field. Adapted motifs from the five original studies,
 // composed for the cover rather than presented as scientific output.
 function mountPlate(canvas, toggle) {
-  const field = document.createElement("canvas");
-  const ctx = field.getContext("2d"), view = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d");
   const {sin, cos, exp, PI} = Math;
   let seed = 109;
   const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -68,41 +67,13 @@ function mountPlate(canvas, toggle) {
   });
 
   let time=0, pointer=0, target=0, size=0, scale=1;
-  // A single field passes through differently exposed windows in a 6 × 5 grid.
-  function compose() {
-    ctx.resetTransform();
-    const w = canvas.width, unit=w/6;
-    const ink=getComputedStyle(canvas).getPropertyValue("--ink").trim();
-    const paper=getComputedStyle(canvas).getPropertyValue("--bg").trim();
-    const blue="#253dff", red="#ff5031", green="#bcff42";
-    view.resetTransform();
-    view.clearRect(0,0,w,canvas.height);
-    const block=(x,y,a,b,color)=>{
-      view.fillStyle=color;
-      view.fillRect(x*unit,y*unit,a*unit,b*unit);
-    };
-    const sample=(x,y,a,b,color,background,zoom=1)=>{
-      if(background) block(x,y,a,b,background);
-      ctx.globalCompositeOperation="source-in";
-      ctx.fillStyle=color;
-      ctx.fillRect(0,0,w,w);
-      ctx.globalCompositeOperation="source-over";
-      view.drawImage(field,(3+(x-3)/zoom)*unit,(3+(y-2.5)/zoom)*unit,a*unit/zoom,b*unit/zoom,x*unit,y*unit,a*unit,b*unit);
-    };
-    sample(0,0,6,5,ink);
-    sample(2,0,3,3,"#fff",blue);
-    sample(4,2,2,2,paper,ink,1.65);
-    sample(1,3,2,2,"#101010",green,1.2);
-    sample(3,3,1,1,"#101010",red);
-    block(5,0,.5,.5,red);
-  }
   function draw() {
     const w = canvas.width;
     if(!w) return;
     const blue=getComputedStyle(canvas).getPropertyValue("--blue").trim();
     ctx.resetTransform();
     ctx.clearRect(0,0,w,w);
-    ctx.setTransform(w/1.86,0,0,w/1.86,w*.485,w*.48);
+    ctx.setTransform(w/2.32,0,0,w/2.32,w*.49,w*.413);
     ctx.fillStyle=ctx.strokeStyle=blue;
     ctx.lineWidth=.00165;
     const motion=time*.27+pointer*.85;
@@ -130,7 +101,6 @@ function mountPlate(canvas, toggle) {
     ctx.globalAlpha=.64;
     ctx.stroke(path);
     ctx.globalAlpha=1;
-    compose();
   }
 
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
@@ -164,7 +134,7 @@ function mountPlate(canvas, toggle) {
     size=canvas.clientWidth;
     if(!size) return;
     const unit=Math.ceil(size*Math.min(2.5,Math.max(1.5,devicePixelRatio))/12)*2;
-    canvas.width=field.width=field.height=unit*6;
+    canvas.width=unit*6;
     canvas.height=unit*5;
     scale=Math.max(.0036,1.72/size);
     draw();

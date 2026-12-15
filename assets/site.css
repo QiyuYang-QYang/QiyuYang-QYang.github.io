@@ -191,28 +191,24 @@ body:has(#hero) {
 .frontispiece {display:none}
 .hero.print {height:auto; min-height:0; color:var(--ink); background:var(--bg); padding:0 var(--edge); display:flex; flex-direction:column}
 .hero.print::after,.print :is(.timer,.foot,.thumbs,.layer,#nameSvg) {display:none}
-.hero:not(.print) .identity svg {display:none}
 .print .nav {position:static; order:-1; display:flex; justify-content:space-between; padding:26px 0; text-transform:none; letter-spacing:-.025em; font-size:17px; font-weight:600; border-bottom:2px solid}
 .print .identity {order:-1; display:flex; align-items:center; gap:14px}
-.print .identity svg {width:65px}
 .print .identity .mark {display:block; font:700 26px/1 var(--font-body); letter-spacing:-.055em}
 .print .nav ul {gap:clamp(16px,2.3vw,48px)}
 .print .nav a {opacity:1}
 .print .nav a:hover {color:var(--accent); text-decoration:none}
 .print .right a::after {content:" ↗︎"}
 .print .frontispiece {display:grid; grid-template-columns:1fr 1fr; align-items:stretch; margin:clamp(28px,3.6vw,65px) 0}
-.plate-copy {display:flex; flex-direction:column; align-items:start; justify-content:space-between; gap:20px}
-.eyebrow,.essay-link {font-weight:600; font-size:clamp(15px,1.25vw,21px); line-height:1.1; letter-spacing:-.025em}
-.eyebrow {display:flex; align-items:center; gap:10px}
-.eyebrow::before {content:""; width:.8em; height:.8em; background:var(--blue)}
+.plate-copy {display:flex; flex-direction:column; align-items:start; justify-content:center; gap:clamp(24px,3.5vw,56px)}
+.essay-link {font-weight:600; font-size:clamp(15px,1.25vw,21px); line-height:1.1; letter-spacing:-.025em}
 .plate-copy p {font-size:min(6.25vw,109px); font-weight:700; line-height:.945; letter-spacing:-.072em; margin:0 0 0 -.05em}
 .essay-link {text-decoration:none}
 .essay-link span {margin-left:10px; color:var(--blue)}
 .essay-link:hover {color:var(--blue)}
 .plate {position:relative; align-self:center}
 .plate canvas {display:block; width:100%; aspect-ratio:6/5}
-#motion {position:absolute; right:0; bottom:0; width:44px; height:44px; background:var(--ink); color:var(--bg); border:0; cursor:pointer; font:bold 16px Arial}
-#motion:hover {background:var(--blue)}
+#motion {position:absolute; right:0; bottom:0; width:44px; height:44px; background:transparent; color:var(--ink); border:0; cursor:pointer; font:bold 16px Arial}
+#motion:hover {color:var(--blue)}
 body:has(#hero) main {padding-inline:var(--edge)}
 section.block,body:has(#hero) footer {max-width:none}
 section.block {padding-top:clamp(70px,8vw,136px); scroll-margin-top:12px}
@@ -241,7 +237,6 @@ body:has(dialog[open]) {overflow:hidden}
 .gallery figure:nth-child(5n+1) {grid-column:span 2}
 @media(max-width:950px) {
   .print .nav {font-size:14px}
-  .print .identity svg {width:46px}
   .print .identity .mark {font-size:21px}
 }
 @media(max-width:760px) {
