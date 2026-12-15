@@ -27,13 +27,7 @@ Promise.all([getJSON("content/site.json"), getJSON("content/cv.json"), getJSON("
     else {
       hero.classList.add("print");
       $(".signature").textContent = $("#h1").textContent;
-      mountPlate($(".plate"));
-      $("#models").onclick = () => {
-        hero.classList.remove("print");
-        if (!hero.classList.contains("field")) startField(hero);
-        else hero.dispatchEvent(new Event("resume-field"));
-        $(".fld-back").focus({preventScroll:true});
-      };
+      mountPlate($(".plate canvas"), $("#motion"));
     }
   });
 

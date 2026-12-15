@@ -8,7 +8,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/site.css?v=ink1">
 </head>
 <body>
 <header class="hero" id="hero">
@@ -22,11 +22,8 @@
       <p>Learning the structure and dynamics of living systems.</p>
       <a class="essay-link" href="#writing">Read the essays <span>↘</span></a>
     </div>
-    <figure class="plate">
-      <canvas aria-label="A trefoil knot projected onto the page. Drag horizontally to turn it."></canvas>
-      <figcaption><span>Fig. 01 &nbsp; Trefoil knot</span><input type="range" min="0" max="360" value="24" aria-label="Rotate trefoil"><output>024°</output></figcaption>
-    </figure>
-    <div class="endline"><a href="#work">↓ &nbsp; Selected work</a><button type="button" id="models">Explore five live models &nbsp; ↗</button></div>
+    <div class="plate" aria-hidden="true"><canvas></canvas></div>
+    <div class="endline"><a href="#work">↓ &nbsp; Selected work</a><button type="button" id="motion" hidden>Pause motion</button></div>
   </div>
   <nav class="nav" aria-label="Sections">
     <ul><li><a href="#work">Work</a></li><li><a href="#writing">Writing</a></li><li id="navLibrary" hidden><a href="#library">Library</a></li><li><a href="#photograph">Photography</a></li><li><a href="#cv">CV</a></li></ul>
@@ -70,9 +67,8 @@
     <span class="contact"><span id="mail"></span><button type="button" id="copy">Copy</button><a id="ghFoot" href="#">GitHub</a></span>
   </footer>
 </main>
-<script src="assets/plate.js"></script>
-<script src="assets/field.js"></script>
-<script src="assets/home.js"></script>
+<script src="assets/plate.js?v=ink1"></script>
+<script src="assets/home.js?v=ink1"></script>
 </body>
 </html>
 
