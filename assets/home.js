@@ -26,7 +26,6 @@ Promise.all([getJSON("content/site.json"), getJSON("content/cv.json"), getJSON("
     if (site.hero === "photos") startHero((site.photos || []).filter(p => p.on_homepage !== false && p.image));
     else {
       hero.classList.add("print");
-      $(".signature").textContent = $("#h1").textContent;
       mountPlate($(".plate canvas"), $("#motion"));
     }
   });
@@ -42,12 +41,50 @@ function renderSite(site) {
   $("#copy").hidden = !site.email;
 }
 
+// Abstract illustrations only. The work itself comes from the CMS.
+function projectPrint(title) {
+  const repeat = (n, fn) => Array.from({length:n}, (_,i)=>fn(i)).join("");
+  let ink;
+  if (/clinical|ICH\b/i.test(title)) {
+    ink = '<rect width="480" height="280" fill="#121213"/>' +
+      repeat(36,i=>`<ellipse cx="${145+i*5.4}" cy="${140+Math.sin(i*.14)*25}" rx="${55+22*Math.cos(i*.17)}" ry="${85+30*Math.sin(i*.2)}" transform="rotate(-24 ${145+i*5.4} 140)" stroke="#e9efff" stroke-width="1.35" fill="none"/>`);
+  } else if (/vibration|crab/i.test(title)) {
+    ink = '<rect width="480" height="280" fill="#ff5031"/>' +
+      repeat(2,k=>repeat(39,i=>`<circle cx="${164+152*k}" cy="140" r="${4+i*6}" fill="none" stroke="#191616" stroke-width="2.2"/>`));
+  } else {
+    ink = '<rect width="480" height="280" fill="#223ef5"/>' +
+      repeat(14,i=>repeat(7,j=>`<rect x="${39+29*i}" y="${40+j*31}" width="${(i*7+j*11)%5<2?11:24}" height="${10+6*Math.sin(i*.5+j*.7)}" fill="${(i+j*3)%7===0?'#adff45':'white'}"/>`));
+  }
+  return `<svg class="project-print" viewBox="0 0 480 280" aria-hidden="true">${ink}</svg>`;
+}
+
 function renderWorks(list) {
+  const box = $("#workRows"), dialog = $("#project");
   $("#workN").textContent = `(${pad(list.length)})`;
-  $("#workRows").innerHTML = list.length ? list.map(w => `
-    <details><summary><span class="yr">${esc(w.year)}</span><span class="tt"${langAttr(w.title)}>${esc(w.title)}</span><span class="tg"${langAttr(w.tags)}>${esc(w.tags)}</span><span class="pl" aria-hidden="true">+</span></summary>
-    <div class="body"><div class="prose"${langAttr(w.html)}>${w.html || ""}</div>${w.where ? `<span class="label">${esc(w.where)}</span>` : ""}</div></details>`).join("")
-    : `<p class="empty">Nothing here yet.</p>`;
+  box.innerHTML = list.length ? list.map(w => `
+    <button type="button" aria-haspopup="dialog">
+      ${projectPrint(w.title)}
+      <span class="yr">${esc(w.year)}</span>
+      <span class="tt"${langAttr(w.title)}>${esc(w.title)}</span>
+      <span class="tg"${langAttr(w.tags)}>${esc(w.tags)}</span>
+      <span class="pl" aria-hidden="true"></span>
+    </button>`).join("") : '<p class="empty">Nothing here yet.</p>';
+  box.querySelectorAll("button").forEach((btn,i) => {
+    const w=list[i];
+    btn.onclick=()=>{
+      $("#projectTitle").textContent=w.title;
+      dialog.querySelector(".project-meta").textContent=[w.year,w.where,w.tags].filter(Boolean).join("  ·  ");
+      dialog.querySelector(".prose").innerHTML=w.html || "";
+      dialog.lang=hasCJK(w.title+w.html)?"zh-CN":"en";
+      dialog.showModal();
+      dialog.scrollTop=0;
+    };
+  });
+  dialog.onclick=e=>{
+    if(e.target!==dialog) return;
+    const r=dialog.getBoundingClientRect();
+    if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) dialog.close();
+  };
 }
 
 function prefLang() {
@@ -84,7 +121,7 @@ function renderLibrary(list) {
       ? `<button type="button" class="yt" data-id="${esc(w.youtube)}" aria-label="Play ${esc(w.title)}"><img src="https://i.ytimg.com/vi/${esc(w.youtube)}/hqdefault.jpg" alt="" loading="lazy"><span class="play" aria-hidden="true"></span></button>`
       : "";
     return `<details><summary><span class="yr">${esc(w.kind || "Link")}</span><span class="tt"${langAttr(w.title)}>${esc(w.title)}</span><span class="tg"${langAttr(w.by || w.host)}>${esc(w.by || w.host)}</span><span class="pl" aria-hidden="true">+</span></summary>
-    <div class="body">${media}<div class="prose"${langAttr(w.html)}>${w.html || ""}</div><span class="label lib-meta"><a href="${esc(w.url)}" target="_blank" rel="noopener">Open ${esc(w.host)} ↗</a>${w.added ? `<span>Added ${esc(w.added)}</span>` : ""}</span></div></details>`;
+    <div class="body">${media}<div class="prose"${langAttr(w.html)}>${w.html || ""}</div><span class="label lib-meta"><a href="${esc(w.url)}" target="_blank" rel="noopener">Open ${esc(w.host)} ↗︎</a>${w.added ? `<span>Added ${esc(w.added)}</span>` : ""}</span></div></details>`;
   }).join("");
 }
 
@@ -109,7 +146,7 @@ function renderCV(cv) {
   const box = $("#cvGrid"), btn = $("#cvPdf");
   if (!cv.pdf) { box.innerHTML = ""; return; }
   const href = url(cv.pdf);
-  btn.href = href; btn.setAttribute("download", ""); btn.textContent = "Download ↓"; btn.hidden = false;
+  btn.href = href; btn.setAttribute("download", ""); btn.textContent = "Download ↓︎"; btn.hidden = false;
   box.className = "cv-pages";
   box.innerHTML = `<p class="label">Loading CV…</p>`;
   const io = new IntersectionObserver(es => {

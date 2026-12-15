@@ -8,7 +8,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="assets/site.css?v=ink1">
+<link rel="stylesheet" href="assets/site.css?v=grid1">
 </head>
 <body>
 <header class="hero" id="hero">
@@ -18,16 +18,20 @@
   <div class="frontispiece">
     <div class="plate-copy">
       <div class="eyebrow">Computational Biology</div>
-      <div class="signature" aria-hidden="true"></div>
-      <p>Learning the structure and dynamics of living systems.</p>
-      <a class="essay-link" href="#writing">Read the essays <span>↘</span></a>
+      <p>Learning the<br>structure and<br>dynamics of<br>living systems.</p>
+      <a class="essay-link" href="#work">Selected work <span aria-hidden="true"></span></a>
     </div>
-    <div class="plate" aria-hidden="true"><canvas></canvas></div>
-    <div class="endline"><a href="#work">↓ &nbsp; Selected work</a><button type="button" id="motion" hidden>Pause motion</button></div>
+    <div class="plate">
+      <canvas aria-hidden="true"></canvas>
+      <button type="button" id="motion" hidden>Pause motion</button>
+    </div>
+
   </div>
   <nav class="nav" aria-label="Sections">
     <ul><li><a href="#work">Work</a></li><li><a href="#writing">Writing</a></li><li id="navLibrary" hidden><a href="#library">Library</a></li><li><a href="#photograph">Photography</a></li><li><a href="#cv">CV</a></li></ul>
-    <span class="mark" id="mark"></span>
+    <a class="identity" href="#hero"><svg viewBox="0 0 11 7" aria-hidden="true" fill="currentColor">
+      <path fill-rule="evenodd" d="M0 0h6v6H0z M2 2v2h2V2z"/><path d="M5 5h2v2H5zM7 0h1.5v2h1V0H11v3.5H10V6H8V3.5H7z"/>
+    </svg><span class="mark" id="mark"></span></a>
     <span class="right"><a id="ghTop" href="#">GitHub</a></span>
   </nav>
   <div class="thumbs" id="thumbs" aria-label="Background photographs"></div>
@@ -40,6 +44,9 @@
   <section class="block" id="work">
     <div class="head"><h2>Work</h2><span class="n" id="workN"></span></div>
     <div class="rows" id="workRows"></div>
+    <dialog id="project" aria-labelledby="projectTitle"><form method="dialog"><button aria-label="Close project" autofocus>×</button></form>
+      <h2 id="projectTitle"></h2><p class="project-meta"></p><div class="prose"></div>
+    </dialog>
   </section>
 
   <section class="block" id="writing">
@@ -58,7 +65,7 @@
   </section>
 
   <section class="block" id="cv">
-    <div class="head"><h2>CV</h2><a class="btn" id="cvPdf" href="#cv" hidden>PDF ↗</a></div>
+    <div class="head"><h2>CV</h2><a class="btn" id="cvPdf" href="#cv" hidden>PDF ↗︎</a></div>
     <div class="cv" id="cvGrid"></div>
   </section>
 
@@ -67,8 +74,8 @@
     <span class="contact"><span id="mail"></span><button type="button" id="copy">Copy</button><a id="ghFoot" href="#">GitHub</a></span>
   </footer>
 </main>
-<script src="assets/plate.js?v=ink1"></script>
-<script src="assets/home.js?v=ink1"></script>
+<script src="assets/plate.js?v=grid1"></script>
+<script src="assets/home.js?v=grid1"></script>
 </body>
 </html>
 
