@@ -5,12 +5,14 @@ window.startField = function (host) {
     <canvas class="fld-canvas" aria-label="Five classic models of hidden structure and emergence, simulated live in turn"></canvas>
     <div class="fld-card fld-out"><div class="fld-f"></div><div class="fld-t"></div><div class="fld-r"></div><div class="fld-u"></div><div class="fld-v"></div></div>
     <div class="fld-txt">
-      <div class="fld-name">Qiyu Yang</div>
+      <div class="fld-name" aria-hidden="true"></div>
       <div class="fld-line">Learning the structure and dynamics of living systems.</div>
-      <div class="fld-keys">Complex systems <span>·</span> Topology <span>·</span> Perception &amp; cognition <span>·</span> Biology × AI</div>
+      <div class="fld-keys">Computational biology</div>
+      <div class="fld-topics">Complex systems · Topology · Perception &amp; cognition · Biology × AI</div>
     </div>
-    <div class="fld-ctl"><button type="button" class="fld-next">Next model</button><button type="button" class="fld-play">Pause</button></div>`);
+    <div class="fld-ctl"><span class="fld-index"></span><button type="button" class="fld-next">Next model →</button><button type="button" class="fld-play">Pause</button></div>`);
   const q = s => host.querySelector(s);
+  q(".fld-name").textContent = q("#h1").textContent;
   const cv = q(".fld-canvas"), g = cv.getContext("2d");
   let W = 0, H = 0, DPR = 1;
   let seed = 3;
@@ -35,8 +37,8 @@ window.startField = function (host) {
     const k = 3.4 / (3.4 + Z);
     return [cx + X * sc * k, cy + Y * sc * k, k];
   }
-  const narrow = () => W < 700;
-  const center = () => [W * (narrow() ? 0.5 : 0.63), H * (narrow() ? 0.36 : 0.46), Math.min(W, H) * (narrow() ? 0.34 : 0.37)];
+  const narrow = () => W < 761;
+  const center = () => [W * (narrow() ? 0.5 : 0.705), H * (narrow() ? 0.49 : 0.45), Math.min(W, H) * (narrow() ? 0.39 : 0.34)];
   const big = () => W * H > 900000;
 
   const rips = {
@@ -263,33 +265,40 @@ window.startField = function (host) {
   };
 
   const MODELS = [rips, vicsek, opinion, gray, kuramoto], DUR = 36, FADE = 1.6;
+  let redraw = true;
   let idx = 0, sceneStart = 0, paused = false, pauseAt = 0, t0 = performance.now(), lastRead = 0, lastT = 0, visible = true;
   function show(m) {
+    q(".fld-index").textContent = String(idx + 1).padStart(2, "0") + " / " + String(MODELS.length).padStart(2, "0");
     q(".fld-card").classList.add("fld-out");
     setTimeout(() => { q(".fld-f").textContent = m.field; q(".fld-t").textContent = m.title; q(".fld-r").textContent = m.ref; q(".fld-u").textContent = m.rule; host.style.setProperty("--fld-accent", m.accent); q(".fld-card").classList.remove("fld-out"); }, 700);
   }
   function start(i, T) { idx = i; sceneStart = T; MODELS[i].init(); g.globalCompositeOperation = "source-over"; g.fillStyle = "#04060c"; g.fillRect(0, 0, W, H); show(MODELS[i]); }
   function resize() {
+    redraw = true;
     DPR = Math.min(2, devicePixelRatio || 1); W = host.clientWidth; H = host.clientHeight;
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); g.setTransform(DPR, 0, 0, DPR, 0, 0);
     if (MODELS[idx] === gray) gray.init();
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    if (paused || !visible || document.hidden) return;
-    const T = (now - t0) / 1000 * (reduce ? 0.4 : 1); lastT = T;
+    if (!visible || document.hidden || (paused && !redraw)) return;
+    redraw = false;
+    if (paused) now = pauseAt;
+    const T = (now - t0) / 1000; lastT = T;
     let local = T - sceneStart; if (local > DUR) { start((idx + 1) % MODELS.length, T); local = 0; }
     const m = MODELS[idx]; m.step(T, local);
     g.globalCompositeOperation = "source-over";
     if (m.fade < 1) { g.fillStyle = `rgba(4,6,12,${m.fade})`; g.fillRect(0, 0, W, H); }
     m.draw(T);
-    const vis = Math.min(smooth(local / FADE), smooth((DUR - local) / FADE));
+    const vis = reduce || paused ? 1 : Math.min(smooth((local + 0.85) / FADE), smooth((DUR - local) / FADE));
     if (vis < 1) { g.globalCompositeOperation = "source-over"; g.fillStyle = `rgba(4,6,12,${1 - vis})`; g.fillRect(0, 0, W, H); }
-    if (now - lastRead > 150) { lastRead = now; q(".fld-v").innerHTML = m.readout(); }
+    if (paused || now - lastRead > 150) { lastRead = now; q(".fld-v").innerHTML = m.readout(); }
   }
   q(".fld-play").addEventListener("click", e => { paused = !paused; e.currentTarget.textContent = paused ? "Play" : "Pause"; if (paused) pauseAt = performance.now(); else t0 += performance.now() - pauseAt; });
-  q(".fld-next").addEventListener("click", () => { if (paused) { paused = false; q(".fld-play").textContent = "Pause"; t0 += performance.now() - pauseAt; } start((idx + 1) % MODELS.length, lastT); });
+  q(".fld-next").addEventListener("click", () => { redraw = true; start((idx + 1) % MODELS.length, lastT); });
   if ("IntersectionObserver" in window) new IntersectionObserver(es => { const was = visible; visible = es[0].isIntersecting; if (visible && !was) t0 += 0; }).observe(host);
   addEventListener("resize", resize);
+  if (reduce) { paused = true; pauseAt = t0; q(".fld-play").textContent = "Play"; }
   resize(); start(0, 0); requestAnimationFrame(frame);
 };
+
