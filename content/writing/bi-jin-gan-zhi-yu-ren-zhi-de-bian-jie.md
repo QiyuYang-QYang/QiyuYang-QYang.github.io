@@ -3,9 +3,18 @@ title: 机器学习：逼近表示的边界
 kind: 随笔
 pair: representation
 date: 2026-11-04
-summary: 我们只能认识我们感受得到的东西，而感受到的又只能被压缩着保存下来。沿着这条线，从人的感官一路走到深度学习，会发现那些让人眼花缭乱的名词，数据、归纳偏置、架构、模型结构、损失函数，其实是同一个老问题的不同回答：在有限的感知与有限的表示之下，怎样尽可能地看见世界。
 draft: false
 ---
+
+> 书不尽言，言不尽意。
+>
+> ——《周易·系辞上》
+
+> *Kunst gibt nicht das Sichtbare wieder, sondern macht sichtbar.*
+>
+> 艺术不是复现可见之物，而是使之可见。
+>
+> ——Paul Klee, 1920
 
 ## 导引
 

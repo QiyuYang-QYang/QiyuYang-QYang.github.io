@@ -3,9 +3,20 @@ title: "Machine Learning: Approaching the Boundary of Representation"
 kind: Essay
 pair: representation
 date: 2026-11-04
-summary: "We can only know what we can sense, and what we sense can only be kept in compressed form. Follow this thread from the human senses all the way to deep learning, and the dazzling vocabulary — data, inductive bias, architecture, model structure, loss function — turns out to be a set of answers to one old question: with limited perception and limited representation, how do we see as much of the world as we can?"
 draft: false
 ---
+
+> 书不尽言，言不尽意。
+>
+> *Writing cannot fully convey speech, nor speech fully convey thought.*
+>
+> ——I Ching, Xici I
+
+> *Kunst gibt nicht das Sichtbare wieder, sondern macht sichtbar.*
+>
+> *Art does not reproduce the visible, but makes visible.*
+>
+> ——Paul Klee, 1920
 
 ## A note before starting
 

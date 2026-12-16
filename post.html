@@ -107,6 +107,15 @@ article .prose h2:not(:first-child) { margin-top:2.3em; border-top:1px solid var
 article .prose blockquote { border-left:2px solid var(--blue); padding-left:1em; color:var(--blue); }
 article .prose h2:last-of-type + ul { color:var(--muted); font-size:14px; }
 @media (min-width:1180px) { .post.has-toc .toc { padding-top:78px; } }
+article .prose blockquote.epigraph {
+  padding:0; border:0; margin:2em 0 0; color:var(--ink);
+  font:inherit; text-align:start; text-wrap:pretty;
+}
+.epigraph p { margin:0; line-height:1.6; }
+.epigraph p:first-child { font-family:Georgia,var(--song); text-wrap:balance; }
+.epigraph p:not(:first-child) { color:var(--muted); font-size:85%; margin-top:.45em; }
+.epigraph p:last-child { text-align:right; font-family:var(--font-body); }
+article .prose blockquote.epigraph + h2 { border:0; padding-top:0; margin-top:1.9em; }
 </style>
 </head>
 <body>
@@ -157,6 +166,15 @@ Promise.all([
       subtitle.className = "subtitle";
       subtitle.textContent = w.title.slice(split);
       title.replaceChildren(w.title.slice(0, split), subtitle);
+    }
+    if (w.pair === "representation") {
+      const quotes = el.querySelectorAll(".prose > blockquote");
+      ["zh-CN","de"].forEach((lang,i) => {
+        const quote = quotes[i];
+        if (!quote?.firstElementChild) return;
+        quote.classList.add("epigraph");
+        quote.firstElementChild.lang = lang;
+      });
     }
     document.documentElement.lang = w.lang === "zh" ? "zh-CN" : "en";
     const side = document.getElementById("side"), float = document.getElementById("langFloat");
