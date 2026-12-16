@@ -46,8 +46,23 @@ function projectPrint(title) {
   const repeat = (n, fn) => Array.from({length:n}, (_,i)=>fn(i)).join("");
   let ink;
   if (/clinical|ICH\b/i.test(title)) {
-    ink = '<rect width="480" height="280" fill="#121213"/>' +
-      repeat(36,i=>`<ellipse cx="${145+i*5.4}" cy="${140+Math.sin(i*.14)*25}" rx="${55+22*Math.cos(i*.17)}" ry="${85+30*Math.sin(i*.2)}" transform="rotate(-24 ${145+i*5.4} 140)" stroke="#e9efff" stroke-width="1.35" fill="none"/>`);
+    // Synthetic contours share a center but disagree along the margins.
+    const contour = (k, i) => {
+      const {sin, cos, PI} = Math;
+      const u = i / 23, phase = k * 2 * PI / 3;
+      const d = repeat(128, j => {
+        const t = j * PI / 64;
+        const r = .27 + .73*u + .065*cos(3*t+.5) + .03*sin(5*t-2*u)
+          + u*(.25*cos(t-phase) + .12*sin(2*t+phase+u));
+        const x = 223 + 150*r*cos(t) + 33*r*sin(t);
+        const y = 135 + 84*r*sin(t) - 23*r*cos(t);
+        return (j ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+      });
+      return '<path d="' + d + 'Z"/>';
+    };
+    ink = '<rect width="480" height="280" fill="#101113"/>' +
+      '<g fill="none" stroke="#eff3ff" stroke-width="1.2" stroke-opacity=".75">' +
+      repeat(3, k => repeat(24, i => contour(k, i))) + '</g>';
   } else if (/vibration|crab/i.test(title)) {
     ink = '<rect width="480" height="280" fill="#ff5031"/>' +
       repeat(2,k=>repeat(39,i=>`<circle cx="${164+152*k}" cy="140" r="${4+i*6}" fill="none" stroke="#191616" stroke-width="2.2"/>`));
