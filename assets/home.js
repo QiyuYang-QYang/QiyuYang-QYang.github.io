@@ -14,13 +14,14 @@ const tall = matchMedia("(max-aspect-ratio: 4/5)");
 const heroSrc = p => url(tall.matches && p.portrait ? p.portrait : p.image);
 const S = { cur: 0, base: 0, cap: 0, rise: 1, riseT: 1, op: 1, opT: 1, mx: 0, my: 0, tmx: 0, tmy: 0, started: performance.now(), busy: false };
 
-Promise.all([getJSON("content/site.json"), getJSON("content/cv.json"), getJSON("content/generated/works.json"), getJSON("content/generated/writing.json"), getJSON("content/generated/library.json")])
-  .then(([site, cv, works, writing, library]) => {
+Promise.all([getJSON("content/site.json"), getJSON("content/cv.json"), getJSON("content/generated/works.json"), getJSON("content/generated/writing.json"), getJSON("content/generated/library.json"), getJSON("content/generated/things.json")])
+  .then(([site, cv, works, writing, library, things]) => {
     site = site || { photos: [] };
     renderSite(site);
     renderWorks(works || []);
     renderWriting(writing || []);
     renderLibrary(library || []);
+    renderThings(things || []);
     renderGallery((site.photos || []).filter(p => p.in_gallery !== false));
     renderCV(cv || { sections: [] });
     if (site.hero === "photos") startHero((site.photos || []).filter(p => p.on_homepage !== false && p.image));
@@ -100,6 +101,49 @@ function renderWorks(list) {
     const r=dialog.getBoundingClientRect();
     if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) dialog.close();
   };
+}
+
+function thingPrint(title) {
+  if (/wayfold/i.test(title)) {
+    const stops = [[62,206],[118,92],[196,148],[262,64],[318,182],[384,118],[428,214]];
+    const streets = Array.from({length:9}, (_,i) => `<path d="M${-20+i*62} 300 L${60+i*62} -20"/><path d="M-20 ${30+i*34} L500 ${-10+i*34}"/>`).join("");
+    const P = i => stops[Math.max(0, Math.min(stops.length - 1, i))];
+    const route = `M${stops[0].join(" ")}` + stops.slice(1).map((b, k) => {
+      const i = k + 1, a = P(i - 1), c1 = [a[0] + (b[0] - P(i - 2)[0]) / 6, a[1] + (b[1] - P(i - 2)[1]) / 6], c2 = [b[0] - (P(i + 1)[0] - a[0]) / 6, b[1] - (P(i + 1)[1] - a[1]) / 6];
+      return ` C${c1.join(" ")} ${c2.join(" ")} ${b.join(" ")}`;
+    }).join("");
+    const dots = stops.slice(1,-1).map(([x,y]) => `<circle cx="${x}" cy="${y}" r="9" fill="#f6592e" stroke="#f5f2eb" stroke-width="3"/>`).join("");
+    const [s, e] = [stops[0], stops.at(-1)];
+    return `<svg class="project-print" viewBox="0 0 480 280" aria-hidden="true"><rect width="480" height="280" fill="#f5f2eb"/><g stroke="#e2ddd0" stroke-width="1.4" fill="none">${streets}</g><path d="${route}" fill="none" stroke="#f6592e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${dots}<circle cx="${s[0]}" cy="${s[1]}" r="11" fill="#f5f2eb" stroke="#f6592e" stroke-width="6"/><rect x="${e[0]-10}" y="${e[1]-10}" width="20" height="20" rx="4" fill="#1e2223"/></svg>`;
+  }
+  return projectPrint(title);
+}
+
+function renderThings(list) {
+  $("#things").hidden = $("#navThings").hidden = !list.length;
+  if (!list.length) return;
+  const dialog = $("#project");
+  $("#thingN").textContent = `(${pad(list.length)})`;
+  $("#thingRows").innerHTML = list.map(w => `
+    <button type="button" aria-haspopup="dialog">
+      ${w.image ? `<img class="project-print" src="${esc(url(w.image))}" alt="" loading="lazy">` : thingPrint(w.title)}
+      <span class="yr">${esc(w.year)}</span>
+      <span class="tt"${langAttr(w.title)}>${esc(w.title)}</span>
+      <span class="tg"${langAttr(w.tags)}>${esc(w.tags)}</span>
+      <span class="pl" aria-hidden="true"></span>
+    </button>`).join("");
+  $("#thingRows").querySelectorAll("button").forEach((btn, i) => {
+    const w = list[i];
+    btn.onclick = () => {
+      $("#projectTitle").textContent = w.title;
+      dialog.querySelector(".project-meta").textContent = [w.year, w.tags].filter(Boolean).join("  ·  ");
+      const open = w.url ? `<p><a class="btn" href="${esc(w.url)}" target="_blank" rel="noopener">Open ${esc(w.title)} ↗︎</a></p>` : "";
+      dialog.querySelector(".prose").innerHTML = (w.html || "") + open;
+      dialog.lang = hasCJK(w.title + w.html) ? "zh-CN" : "en";
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    };
+  });
 }
 
 function prefLang() {

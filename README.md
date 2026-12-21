@@ -4,10 +4,11 @@ Personal site. Content lives in `content/` and `media/`; the pages in `index.htm
 
 ## Editing
 
-Open [app.pagescms.org](https://app.pagescms.org), sign in with GitHub and choose this repository. The editor has four sections:
+Open [app.pagescms.org](https://app.pagescms.org), sign in with GitHub and choose this repository. The editor has these sections:
 
 - **Writing**: essays. Untick "Draft" to publish.
 - **Work**: projects. "Order" sets the position.
+- **Small things**: small tools and toys, each with a link and a few lines. The section appears once it has a published entry.
 - **Library**: links worth sharing (YouTube, articles, papers, books) with your own notes. The section appears once it has a published entry.
 - **CV**: sections and entries, plus an optional PDF.
 - **Site and photos**: name, links, and photos for the homepage and the Photograph section.

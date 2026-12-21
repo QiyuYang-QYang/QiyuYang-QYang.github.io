@@ -120,6 +120,48 @@ content:
         options:
           format: markdown
 
+  - name: things
+    label: Small things
+    type: collection
+    path: content/things
+    format: yaml-frontmatter
+    filename: "{title}.md"
+    view:
+      fields: [title, year, order]
+    fields:
+      - name: title
+        label: Title
+        type: string
+        required: true
+      - name: year
+        label: Year
+        type: string
+      - name: tags
+        label: Tags
+        type: string
+        description: Short line under the title, for example "Route planner · Web".
+      - name: url
+        label: Link
+        type: string
+        description: Where the tool lives, for example /wayfold/. Shown as an Open button.
+      - name: image
+        label: Image
+        type: image
+        description: Optional. Without one, the site draws a small print for it.
+      - name: order
+        label: Order
+        type: number
+        description: Smaller numbers appear first.
+      - name: draft
+        label: Draft
+        type: boolean
+        description: Drafts are saved but not shown on the site.
+      - name: body
+        label: Description
+        type: rich-text
+        options:
+          format: markdown
+
   - name: cv
     label: CV
     type: file

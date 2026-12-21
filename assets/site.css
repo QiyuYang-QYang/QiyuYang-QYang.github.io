@@ -218,14 +218,17 @@ section.block {padding-top:clamp(70px,8vw,136px); scroll-margin-top:12px}
 .head .n {align-self:flex-start; font:600 15px var(--font-body); color:var(--ink)}
 .rows .tt:not(:lang(zh)),.rows .tt:lang(zh-CN) {font:600 clamp(24px,2.5vw,44px)/1.13 var(--font-body); letter-spacing:-.04em}
 .rows .tt:lang(zh-CN) {letter-spacing:0; line-height:1.45}
-#workRows {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(18px,2vw,36px)}
-#workRows button {display:grid; grid-template-columns:1fr auto; align-content:start; text-align:left; border:0; background:none; color:inherit; padding:0; gap:11px; cursor:pointer; font:inherit}
+#workRows,#thingRows {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(18px,2vw,36px)}
+#workRows button,#thingRows button {display:grid; grid-template-columns:1fr auto; align-content:start; text-align:left; border:0; background:none; color:inherit; padding:0; gap:11px; cursor:pointer; font:inherit}
 .project-print {grid-column:1/-1; width:100%; margin-bottom:8px}
-#workRows .pl {grid-column:2; grid-row:2; line-height:1}
-#workRows .tt,#workRows .tg {grid-column:1/-1; grid-row:auto; text-wrap:pretty}
+#workRows .pl,#thingRows .pl {grid-column:2; grid-row:2; line-height:1}
+#workRows .tt,#workRows .tg,#thingRows .tt,#thingRows .tg {grid-column:1/-1; grid-row:auto; text-wrap:pretty}
 #workRows .tt {font-size:clamp(22px,2vw,36px)}
-#workRows button:hover .tt {color:var(--accent)}
-#workRows button:hover .pl {transform:translate(2px,-2px)}
+#thingRows .tt {font-size:clamp(20px,1.6vw,28px)}
+#thingRows .tg {font-size:13px}
+#project .prose .btn {margin-top:12px}
+#workRows button:hover .tt,#thingRows button:hover .tt {color:var(--accent)}
+#workRows button:hover .pl,#thingRows button:hover .pl {transform:translate(2px,-2px)}
 #project {width:min(850px,94vw); max-height:90svh; padding:0 clamp(22px,4vw,60px) 38px; border:none; color:var(--ink); background:var(--bg); overscroll-behavior:contain}
 #project::backdrop {background:#080b18a8}
 body:has(dialog[open]) {overflow:hidden}
@@ -246,7 +249,7 @@ body:has(dialog[open]) {overflow:hidden}
   .print .frontispiece {grid-template-columns:1fr; gap:22px; margin:26px 0}
   .plate-copy p {font-size:clamp(40px,11.9vw,76px)}
   .essay-link {display:none}
-  #workRows,.gallery {grid-template-columns:1fr; gap:36px}
+  #workRows,#thingRows,.gallery {grid-template-columns:1fr; gap:36px}
   #workRows .tt {font-size:25px}
   .gallery figure:nth-child(5n+1) {grid-column:auto}
   .block .head {padding:16px 0 20px}
@@ -255,13 +258,13 @@ body:has(dialog[open]) {overflow:hidden}
   body:has(#hero) {--bg:#101010; --ink:#fff; --muted:#bbb; --accent:#92aaff; --blue:#92aaff; --line:#454545; color-scheme:dark}
 }
 /* Draw the navigation arrows with strokes to avoid platform emoji glyphs. */
-.print .right a::after, #workRows .pl::after, .essay-link span::after {
+.print .right a::after, #workRows .pl::after, #thingRows .pl::after, .essay-link span::after {
   content:""; display:inline-block; width:14px; height:14px; vertical-align:middle;
   background:currentColor;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='black' stroke-width='2' d='M2 14 14 2 M3 2h11v11'/%3E%3C/svg%3E") center/contain no-repeat;
 }
 .print .right a::after {margin-left:6px}
 .essay-link span::after {transform:rotate(135deg)}
-#workRows .pl::after {width:19px; height:19px}
+#workRows .pl::after,#thingRows .pl::after {width:19px; height:19px}
 #motion::before {content:""; display:block; width:5px; height:14px; border-inline:3px solid; margin:auto}
 #motion.still::before {width:0; height:0; border:8px solid transparent; border-left:12px solid currentColor; border-right:none}
