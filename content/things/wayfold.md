@@ -11,6 +11,6 @@ Putting stops in order is a small traveling-salesman problem. With up to 16 stop
 
 Road distances come from open routing services (OSRM, Valhalla), places from Photon and Wikipedia, and routes stay in the browser.
 
-Future extension: customizable recommendation of stops and itineraries for different purposes (sightseeing, food, art, business meetings), combining semantic matching over place descriptions with time-dependent information such as opening hours and weather. The design keeps every component on open map data and an in-browser language model, with no paid server or API.
+Future extension: location-aware narration. As a traveler arrives somewhere, Wayfold surfaces what is worth knowing about the place (its history, small stories, what happened nearby) and points to other places within reach. Content comes from Wikipedia and Wikidata by geographic search, is condensed by an in-browser language model, and is read aloud through the browser's speech synthesis, with no paid server or API.
 
 Built with AI coding assistants.
