@@ -1,4 +1,5 @@
 import {optimize} from './optimize.js';
+import {tr,lang} from './i18n.js';
 
 export const xy=p=>Number(p.lon.toFixed(6))+','+Number(p.lat.toFixed(6));
 export const routeKey=(ps,mode)=>mode+':'+ps.map(xy).join(';');
@@ -35,7 +36,7 @@ export function decode(s) {
   function next() {
     let n=0, shift=0, b;
     do {
-      if(i>=s.length||shift>30)throw Error('无效的路网数据');
+      if(i>=s.length||shift>30)throw Error(tr('无效的路网数据','Invalid road network data'));
       b=s.charCodeAt(i++)-63; n|=(b&31)<<shift;shift+=5;
     } while(b>=32);
     return (n&1)?~(n>>1):n>>1;
@@ -53,7 +54,7 @@ function solve(costs,loop,signal){
     function fallback(){clean();try{resolve(optimize(costs,loop));}catch(e){reject(e);}}
     if(signal?.aborted)return cancel();
     try{
-      w=new Worker(new URL('./optimize.js',import.meta.url),{type:'module'});
+      w=new Worker(new URL('./optimize.js',import.meta.url),{type:'module',name:'lang:'+lang});
       signal?.addEventListener('abort',cancel,{once:true});
       w.onmessage=({data})=>{clean();if(data.error)reject(Error(data.error));else resolve(data);};
       w.onerror=e=>{e.preventDefault();fallback();};
@@ -102,44 +103,44 @@ async function request(ps,mode,table,signal,report,prefer){
   const list=mode==='foot'?['OSRM','Valhalla']:['OSRM','OSRM Project','Valhalla'];
   if(prefer && list.includes(prefer))list.unshift(...list.splice(list.indexOf(prefer),1));
   for(const [i,provider] of list.entries()){
-    if(i)report('正在尝试备用路网…');
+    if(i)report(tr('正在尝试备用路网…','Trying a backup router…'));
     try {
       const response=await fromProvider(ps,mode,table,provider,signal);
       seed(key,response);return response;
     }catch{signal?.throwIfAborted();}
   }
-  throw Error('未能取得完整的'+(mode==='foot'?'步行':'驾车')+'路线。请检查网络、出入口或跨海地点后重试。');
+  throw Error(tr('未能取得完整的','Could not get a complete ')+(mode==='foot'?tr('步行','walking'):tr('驾车','driving'))+tr('路线。请检查网络、出入口或跨海地点后重试。',' route. Check your connection, entrances, or stops across water, then retry.'));
 }
 export async function plan(trip,signal,report){
   const {mode,goal,stops,loop}=trip;
   let order=stops.map((_,i)=>i),exact=null,source;
   if(loop) order.push(0);
   if(goal!=='manual' && order.length>3){
-    report('正在计算站间路程…');
+    report(tr('正在计算站间路程…','Measuring distances between stops…'));
     const matrix=await request(stops,mode,true,signal,report);
     source=matrix.source;
     const costs=matrix[goal+'s'];
-    report('正在优化途经顺序…');
+    report(tr('正在优化途经顺序…','Optimizing stop order…'));
     const r=await solve(costs,loop,signal);
     order=r.order;exact=r.exact;
   }
   signal.throwIfAborted();
   const ps=order.map(i=>stops[i]);
-  report('正在生成道路路线…');
+  report(tr('正在生成道路路线…','Building road route…'));
   let road;
   try{road=await request(ps,mode,false,signal,report,source);}
   catch(e){
     if(ps.length<=20 || signal.aborted) throw e;
     const parts=[];
     for(let i=0;i<ps.length-1;i+=16){
-      report('正在生成第 '+(parts.length+1)+' 段路线…');
+      report(tr('正在生成第 ','Building part ')+(parts.length+1)+tr(' 段路线…',' of the route…'));
       parts.push(await request(ps.slice(i,i+17),mode,false,signal,report,source));
     }
     road={legs:parts.flatMap(r=>r.legs),shapes:parts.flatMap(r=>r.shapes),snaps:parts.flatMap((r,i)=>r.snaps.slice(i?1:0)),source:[...new Set(parts.map(p=>p.source))].join(' / ')};
   }
   const tooFar=road.snaps.findIndex(d=>d>(mode==='car'?3000:800));
-  if(tooFar>=0)throw Error('「'+ps[tooFar].name+'」离可通行道路太远，请改选附近的入口或停车场。');
-  if(road.legs.every(l=>!l.distance))throw Error('所有地点都落在同一个路口，请检查地点或拉开距离。');
+  if(tooFar>=0)throw Error(tr('「','“')+ps[tooFar].name+tr('」离可通行道路太远，请改选附近的入口或停车场。','” is too far from a drivable road. Choose a nearby entrance or parking lot.'));
+  if(road.legs.every(l=>!l.distance))throw Error(tr('所有地点都落在同一个路口，请检查地点或拉开距离。','All places fall on the same intersection. Check the places or spread them out.'));
   return {stops:loop?ps.slice(0,-1):ps,road:{...road,exact,created:Date.now()}};
 }
 
@@ -193,9 +194,9 @@ export function usStreet(address,signal) {
       new URLSearchParams({address,benchmark:'Public_AR_Current',format:'jsonp',callback:'onLocation'});
     const frame=document.createElement('iframe');
     frame.setAttribute('sandbox','allow-scripts');
-    frame.hidden=true;frame.title='美国地址查询';frame.referrerPolicy='no-referrer';
+    frame.hidden=true;frame.title=tr('美国地址查询','U.S. address lookup');frame.referrerPolicy='no-referrer';
     const stop=()=>{clearTimeout(timer);frame.remove();window.removeEventListener('message',handle);signal?.removeEventListener('abort',fail);};
-    const fail=()=>{stop();reject(Error('Census 不可用'));};
+    const fail=()=>{stop();reject(Error(tr('Census 不可用','Census unavailable')));};
     const timer=setTimeout(fail,9500);
     const handle=e=>{
       if(e.source!==frame.contentWindow||e.origin!=='null')return;
