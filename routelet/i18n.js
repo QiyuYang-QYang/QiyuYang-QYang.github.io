@@ -18,7 +18,7 @@ export function applyStatic(){
   document.documentElement.lang=lang==='en'?'en':'zh-CN';
   document.body.classList.toggle('lang-en',lang==='en');
   if(lang!=='en')return;
-  document.title='Wayfold · Multi-stop route planner';
+  document.title='Routelet · Multi-stop route planner';
   document.querySelector('meta[name="description"]')?.setAttribute('content','Search places, fix a start and end, and plan a multi-stop driving or walking route automatically.');
   for(const el of document.querySelectorAll('[data-en]'))el.textContent=el.dataset.en;
   for(const el of document.querySelectorAll('[data-en-title]'))el.title=el.dataset.enTitle;

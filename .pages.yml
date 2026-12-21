@@ -143,7 +143,7 @@ content:
       - name: url
         label: Link
         type: string
-        description: Where the tool lives, for example /wayfold/. Shown as an Open button.
+        description: Where the tool lives, for example /routelet/. Shown as an Open button.
       - name: image
         label: Image
         type: image

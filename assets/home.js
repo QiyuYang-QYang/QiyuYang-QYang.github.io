@@ -104,7 +104,7 @@ function renderWorks(list) {
 }
 
 function thingPrint(title) {
-  if (/wayfold/i.test(title)) {
+  if (/routelet/i.test(title)) {
     const stops = [[62,206],[118,92],[196,148],[262,64],[318,182],[384,118],[428,214]];
     const streets = Array.from({length:9}, (_,i) => `<path d="M${-20+i*62} 300 L${60+i*62} -20"/><path d="M-20 ${30+i*34} L500 ${-10+i*34}"/>`).join("");
     const P = i => stops[Math.max(0, Math.min(stops.length - 1, i))];

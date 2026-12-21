@@ -430,7 +430,7 @@ function details(){
 }
 function downloadGPX(){
   const ps=itinerary();
-  let xml='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Wayfold" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>'+esc(current.name)+'</name><desc>Route data © OpenStreetMap contributors</desc></metadata>';
+  let xml='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Routelet" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>'+esc(current.name)+'</name><desc>Route data © OpenStreetMap contributors</desc></metadata>';
   xml+=ps.map(p=>'<wpt lat="'+p.lat+'" lon="'+p.lon+'"><name>'+esc(p.name)+'</name></wpt>').join('');
   xml+='<rte><name>'+esc(current.name)+'</name>'+ps.map(p=>'<rtept lat="'+p.lat+'" lon="'+p.lon+'"><name>'+esc(p.name)+'</name></rtept>').join('')+'</rte>';
   if(current.road)xml+='<trk><name>'+esc(current.name)+'</name>'+current.road.shapes.map(s=>'<trkseg>'+decode(s).map(([y,x])=>'<trkpt lat="'+y+'" lon="'+x+'"/>').join('')+'</trkseg>').join('')+'</trk>';
