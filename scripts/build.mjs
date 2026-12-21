@@ -83,8 +83,14 @@ const library = (await readCollection("library"))
   .map(w => ({ ...w, added: asDate(w.added), youtube: ytId(w.url), host: host(w.url) }))
   .sort((a, b) => (!a.added) - (!b.added) || b.added.localeCompare(a.added));
 
+const things = (await readCollection("things"))
+  .filter(w => !w.draft)
+  .map(w => ({ ...w, year: String(w.year ?? "") }))
+  .sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || b.year.localeCompare(a.year));
+
 await mkdir(join(content, "generated"), { recursive: true });
 await writeFile(join(content, "generated", "library.json"), JSON.stringify(library, null, 2));
 await writeFile(join(content, "generated", "works.json"), JSON.stringify(works, null, 2));
 await writeFile(join(content, "generated", "writing.json"), JSON.stringify(writing, null, 2));
-console.log(`Built ${works.length} works, ${writing.length} essays and ${library.length} library entries`);
+await writeFile(join(content, "generated", "things.json"), JSON.stringify(things, null, 2));
+console.log(`Built ${works.length} works, ${writing.length} essays, ${library.length} library entries and ${things.length} small things`);
