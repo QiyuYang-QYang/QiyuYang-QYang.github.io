@@ -1,3 +1,4 @@
+import {tr} from './i18n.js';
 // Directed costs. Always retain each occurrence of a place, including repeat visits.
 export function cost(order, matrix) {
   let sum = 0;
@@ -60,7 +61,7 @@ function improve(start,c) {
 
 export function optimize(matrix,loop=false){
   const n=matrix.length, end=loop?0:n-1, m=n-(loop?1:2);
-  if(n<2 || n>50 || !matrix.every(r=>r.length===n)) throw Error('请添加 2 到 50 个地点');
+  if(n<2 || n>50 || !matrix.every(r=>r.length===n)) throw Error(tr('请添加 2 到 50 个地点','Add 2 to 50 places'));
   const c=matrix.map(r=>r.map(v=>Number.isFinite(v) && v>=0?v:Infinity));
   const given=Array.from({length:n},(_,i)=>i);
   if(loop) given.push(0);
@@ -87,7 +88,7 @@ export function optimize(matrix,loop=false){
       if(cost(improved,c)<cost(answer,c)) answer=improved;
     }
   }
-  if(!answer || !Number.isFinite(cost(answer,c))) throw Error('无法通过所选道路连接所有地点。请检查起终点、跨海路段或更换出行方式。');
+  if(!answer || !Number.isFinite(cost(answer,c))) throw Error(tr('无法通过所选道路连接所有地点。请检查起终点、跨海路段或更换出行方式。','Can\'t connect every place by road. Check the start and end, legs across water, or switch travel mode.'));
   return {order:answer,exact:m<=16};
 }
 if(typeof WorkerGlobalScope!=='undefined' && self instanceof WorkerGlobalScope) {

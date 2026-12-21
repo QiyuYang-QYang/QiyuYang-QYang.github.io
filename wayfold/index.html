@@ -14,51 +14,52 @@
 </head>
 <body>
 <main>
-  <div id="map" aria-label="交互式路线地图"></div>
+  <div id="map" aria-label="交互式路线地图" data-en-aria="Interactive route map"></div>
   <div id="map-top" class="tools">
-    <button class="sheet widebtn" id="pick" data-act="pick" title="在地图上选择地点"><i data-icon="pinplus"></i><span>地图选点</span></button>
-    <button class="sheet" data-act="layers" title="地图样式" aria-label="地图样式"><i data-icon="layers"></i></button>
+    <button class="sheet widebtn" id="pick" data-act="pick" title="在地图上选择地点" data-en-title="Pick a place on the map"><i data-icon="pinplus"></i><span data-en="Pick on map">地图选点</span></button>
+    <button class="sheet" data-act="layers" title="地图样式" aria-label="地图样式" data-en-title="Map style" data-en-aria="Map style"><i data-icon="layers"></i></button>
   </div>
   <div id="map-side" class="tools">
     <div class="sheet vertical">
-      <button data-act="fit" aria-label="显示完整路线" title="显示完整路线"><i data-icon="fit"></i></button>
-      <button data-act="locate" title="定位到我的位置" aria-label="定位到我的位置"><i data-icon="locate"></i></button>
+      <button data-act="fit" aria-label="显示完整路线" title="显示完整路线" data-en-title="Show whole route" data-en-aria="Show whole route"><i data-icon="fit"></i></button>
+      <button data-act="locate" title="定位到我的位置" aria-label="定位到我的位置" data-en-title="Go to my location" data-en-aria="Go to my location"><i data-icon="locate"></i></button>
     </div>
     <div class="sheet vertical zoom">
-      <button data-act="zoomin" title="放大" aria-label="放大"><i data-icon="plus"></i></button>
-      <button data-act="zoomout" title="缩小" aria-label="缩小"><i data-icon="minus"></i></button>
+      <button data-act="zoomin" title="放大" aria-label="放大" data-en-title="Zoom in" data-en-aria="Zoom in"><i data-icon="plus"></i></button>
+      <button data-act="zoomout" title="缩小" aria-label="缩小" data-en-title="Zoom out" data-en-aria="Zoom out"><i data-icon="minus"></i></button>
     </div>
   </div>
-  <div id="picker" class="sheet" hidden><span>轻点地图选择地点</span><button data-act="pickCancel">取消</button></div>
-  <aside id="panel" class="sheet" aria-label="路线规划">
-    <button id="handle" data-act="resize" aria-label="展开或收起路线面板"></button>
+  <div id="picker" class="sheet" hidden><span data-en="Tap the map to pick a place">轻点地图选择地点</span><button data-act="pickCancel" data-en="Cancel">取消</button></div>
+  <aside id="panel" class="sheet" aria-label="路线规划" data-en-aria="Route planner">
+    <button id="handle" data-act="resize" aria-label="展开或收起路线面板" data-en-aria="Expand or collapse the route panel"></button>
     <header>
       <div class="brand"><img src="mark.svg" alt="">Wayfold</div>
-      <button class="iconbtn" data-act="library" title="我的路线" aria-label="我的路线"><i data-icon="folder"></i></button>
-      <button class="new" data-act="new"><i data-icon="plus"></i>新建路线</button>
+      <button class="iconbtn" data-act="library" title="我的路线" aria-label="我的路线" data-en-title="My routes" data-en-aria="My routes"><i data-icon="folder"></i></button>
+      <button class="iconbtn langbtn" data-act="lang" title="Switch to English" aria-label="Switch to English" data-en-title="切换为中文" data-en-aria="切换为中文"><span data-en="中">EN</span></button>
+      <button class="new" data-act="new"><i data-icon="plus"></i><span data-en="New route">新建路线</span></button>
     </header>
     <div id="config">
-      <div class="titlebar"><button id="name" data-act="name"></button><button id="more" data-act="more" class="iconbtn" title="路线操作" aria-label="路线操作"><i data-icon="dots"></i></button></div>
+      <div class="titlebar"><button id="name" data-act="name"></button><button id="more" data-act="more" class="iconbtn" title="路线操作" aria-label="路线操作" data-en-title="Route actions" data-en-aria="Route actions"><i data-icon="dots"></i></button></div>
       <div id="modes">
-        <div class="segment"><button data-act="car"><i data-icon="car"></i>自驾</button><button data-act="foot"><i data-icon="walk"></i>步行</button></div>
+        <div class="segment"><button data-act="car"><i data-icon="car"></i><span data-en="Drive">自驾</span></button><button data-act="foot"><i data-icon="walk"></i><span data-en="Walk">步行</span></button></div>
         <button id="goal" data-act="goal"></button>
       </div>
-      <div class="stophead"><div>路线地点 <span id="count"></span><button id="quickAdd" data-act="add" hidden><i data-icon="plus"></i>添加</button></div><button id="loop" role="switch" data-act="loop">回到起点 <b></b></button></div>
+      <div class="stophead"><div><span data-en="Stops">路线地点</span><span id="count"></span><button id="quickAdd" data-act="add" hidden><i data-icon="plus"></i><span data-en="Add">添加</span></button></div><button id="loop" role="switch" data-act="loop"><span data-en="Return to start">回到起点</span> <b></b></button></div>
     </div>
     <div id="itinerary">
       <div id="stops"></div>
-      <button id="add" data-act="add"><i data-icon="plus"></i>添加地点</button>
+      <button id="add" data-act="add"><i data-icon="plus"></i><span data-en="Add a place">添加地点</span></button>
     </div>
     <footer>
       <div id="summary"></div>
-      <div id="actions"><button class="cta" id="plan" data-act="plan"></button><button id="share" data-act="export" aria-label="导出路线" title="导出路线与导航"><i data-icon="share"></i></button></div>
+      <div id="actions"><button class="cta" id="plan" data-act="plan"></button><button id="share" data-act="export" aria-label="导出路线" title="导出路线与导航" data-en-title="Export route and navigation" data-en-aria="Export route"><i data-icon="share"></i></button></div>
     </footer>
     <div id="search" hidden></div>
   </aside>
   <div id="popover" class="sheet" hidden></div>
   <div id="shade" hidden><section role="dialog" aria-modal="true" aria-labelledby="dialog-title" id="dialog" class="sheet"></section></div>
   <div id="toast" role="status" hidden></div>
-  <noscript>请打开 JavaScript 以使用互动地图。</noscript>
+  <noscript>请打开 JavaScript 以使用互动地图。 Please enable JavaScript to use the map.</noscript>
 </main>
 <script src="vendor/leaflet.js"></script>
 <script src="vendor/protomaps-leaflet.js"></script>

@@ -265,6 +265,7 @@ p a{color:#ac451f;text-decoration:underline}
  .i-sliders{display:none}
  #itinerary{mask-image:linear-gradient(to bottom,black calc(100% - 8px),transparent)}
  .collapsed #summary:empty:before{content:'上滑展开地点列表';font-size:.88rem;color:#757972}
+ .lang-en.collapsed #summary:empty:before{content:'Swipe up for the stop list'}
  .collapsed #summary:empty{display:block}
  .cardtext .words small{white-space:normal}
 }
@@ -286,3 +287,4 @@ p a{color:#ac451f;text-decoration:underline}
 #share:disabled{color:#666;opacity:.5}
 #picker{left:calc(50% + 120px)}
 @media(max-width:760px){#picker{left:50%}}
+.langbtn{font-size:.8rem;font-weight:700;letter-spacing:.2px;border:1px solid #e4e5e1}
