@@ -139,6 +139,8 @@ p a{color:#ac451f;text-decoration:underline}
 .dialog-actions>*{min-height:45px}
 .cardtext{background:var(--soft);padding:11px 14px;border-radius:11px;margin:9px 0 14px}
 .tracks{display:flex;flex-direction:column;gap:4px}
+.tracks .wipe{align-self:flex-start;margin:2px 0 6px;padding:6px 2px;border:0;background:none;color:#b42318;font:inherit;font-size:.84rem;cursor:pointer}
+.tracks .wipe:hover{text-decoration:underline}
 .line{gap:6px}
 .line .menurow{min-width:0;flex:1;background:var(--soft)}
 .line.current .menurow{background:var(--pale)}

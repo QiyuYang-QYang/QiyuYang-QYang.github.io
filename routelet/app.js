@@ -477,9 +477,18 @@ function pointMenu(i,anchor,onMap=false){
   });
 }
 
+let wipeArmed=false;
 function library(){
   const line=(t,i,demo)=>'<div class="line '+(current.id===t.id?'current':'')+'">'+btn(demo?'example':'saved',t.mode==='car'?'car':'walk',demo?sampleName(t.name):t.name,summary(t),'data-i="'+i+'"')+(demo?'':'<button class="iconbtn" data-act="forget" data-i="'+i+'" aria-label="'+tr('删除路线','Delete route')+'">'+icon('trash',17)+'</button>')+'</div>';
-  dialog(tr('我的路线','My routes'),'<p>'+tr('在当前浏览器自动保存。编辑示例时会创建自己的副本。','Saved automatically in this browser. Editing a sample makes your own copy.')+'</p><div class="tracks">'+(state.trips.length?'<h3>'+tr('已保存','Saved')+'</h3>'+state.trips.map((t,i)=>line(t,i,false)).join(''):'')+'<h3>'+tr('示例路线','Samples')+'</h3>'+samples.map((t,i)=>line(t,i,true)).join('')+'</div><div class="dialog-actions"><button data-act="pasteTrip" class="secondary">'+tr('导入链接','Import link')+'</button><button data-act="new" class="cta">'+icon('plus')+tr('新建路线','New route')+'</button></div>',(a,i)=>{
+  dialog(tr('我的路线','My routes'),'<p>'+tr('路线只保存在这台设备的当前浏览器里，不会上传，别人打开网站看不到。编辑示例时会创建自己的副本。','Routes stay in this browser on this device. Nothing is uploaded, and other visitors never see them. Editing a sample makes your own copy.')+'</p><div class="tracks">'+(state.trips.length?'<h3>'+tr('已保存','Saved')+'</h3>'+state.trips.map((t,i)=>line(t,i,false)).join('')+'<button class="wipe" data-act="wipe">'+(wipeArmed?tr('再点一次，清除全部已保存路线','Click again to clear every saved route'):tr('清除本机保存的路线','Clear saved routes on this device'))+'</button>':'')+'<h3>'+tr('示例路线','Samples')+'</h3>'+samples.map((t,i)=>line(t,i,true)).join('')+'</div><div class="dialog-actions"><button data-act="pasteTrip" class="secondary">'+tr('导入链接','Import link')+'</button><button data-act="new" class="cta">'+icon('plus')+tr('新建路线','New route')+'</button></div>',(a,i)=>{
+    if(a!=='wipe')wipeArmed=false;
+    if(a==='wipe'){
+      if(!wipeArmed){wipeArmed=true;return library();}
+      wipeArmed=false;state.trips=[];
+      try{localStorage.removeItem(key);}catch{}
+      activate(fromSample(samples[0]));
+      return toast(tr('已清除本机保存的路线','Saved routes cleared'));
+    }
     if(a==='new')newTrip();
     if(a==='pasteTrip')pasteTrip();
     if(a==='saved')activate(state.trips[i]);
