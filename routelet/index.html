@@ -10,7 +10,7 @@
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="preload" href="vendor/dm.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=days1">
 </head>
 <body>
 <main>
@@ -44,6 +44,7 @@
         <div class="segment"><button data-act="car"><i data-icon="car"></i><span data-en="Drive">自驾</span></button><button data-act="foot"><i data-icon="walk"></i><span data-en="Walk">步行</span></button></div>
         <button id="goal" data-act="goal"></button>
       </div>
+      <div id="dayBar"></div>
       <div class="stophead"><div><span data-en="Stops">路线地点</span><span id="count"></span><button id="quickAdd" data-act="add" hidden><i data-icon="plus"></i><span data-en="Add">添加</span></button></div><button id="loop" role="switch" data-act="loop"><span data-en="Return to start">回到起点</span> <b></b></button></div>
     </div>
     <div id="itinerary">
@@ -63,5 +64,5 @@
 </main>
 <script src="vendor/leaflet.js"></script>
 <script src="vendor/protomaps-leaflet.js"></script>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=days1"></script>
 </body></html>

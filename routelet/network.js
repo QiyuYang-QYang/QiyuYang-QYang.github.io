@@ -1,4 +1,6 @@
-import {optimize} from './optimize.js';
+import {solveTrip} from './worker.js';
+import {settings,schedule} from './days.js';
+import samples from './examples.js';
 import {tr,lang} from './i18n.js';
 
 export const xy=p=>Number(p.lon.toFixed(6))+','+Number(p.lat.toFixed(6));
@@ -45,20 +47,48 @@ export function decode(s) {
   return points;
 }
 
-function solve(costs,loop,signal){
-  if(typeof Worker==='undefined')return optimize(costs,loop);
+// OSRM supplies one polyline for the entire trip. Split at the nearest
+// waypoint along the expected cumulative road length, including repeat
+// visits to a coordinate. Valhalla already supplies one shape per leg.
+export function legPaths(road,stops){
+  if(!road?.shapes.length)return [];
+  const paths=road.shapes.map(decode), n=road.legs.length;
+  if(paths.length===n)return paths;
+  const line=paths.flat(), along=[0], pieces=[];
+  const point=i=>({lat:line[i][0],lon:line[i][1]});
+  for(let i=1;i<line.length;i++)along.push(along[i-1]+geoDistance(point(i-1),point(i)));
+  const total=road.legs.reduce((t,l)=>t+l.distance,0);
+  let left=0,meters=0;
+  for(let i=0;i<n-1;i++){
+    meters+=road.legs[i].distance;
+    const expected=meters/Math.max(total,1)*along.at(-1);
+    let best=Infinity,right=left;
+    for(let j=left;j<line.length;j++){
+      const diff=Math.abs(along[j]-expected);
+      if(along[j]>expected&&diff*.2>best)break;
+      const score=geoDistance(point(j),stops[i+1])+diff*.2;
+      if(score<best){best=score;right=j;}
+    }
+    pieces.push(line.slice(left,right+1));
+    left=right;
+  }
+  pieces.push(line.slice(left));
+  return pieces;
+}
+function solve(costs,loop,signal,params){
+  if(typeof Worker==='undefined')return solveTrip(costs,loop,params);
   return new Promise((resolve,reject)=>{
     let w;
     function clean(){w?.terminate();signal?.removeEventListener('abort',cancel);}
     function cancel(){clean();reject(new DOMException('Cancelled','AbortError'));}
-    function fallback(){clean();try{resolve(optimize(costs,loop));}catch(e){reject(e);}}
+    function fallback(){clean();try{resolve(solveTrip(costs,loop,params));}catch(e){reject(e);}}
     if(signal?.aborted)return cancel();
     try{
-      w=new Worker(new URL('./optimize.js',import.meta.url),{type:'module',name:'lang:'+lang});
+      w=new Worker(new URL('./worker.js',import.meta.url),{type:'module',name:'lang:'+lang});
       signal?.addEventListener('abort',cancel,{once:true});
       w.onmessage=({data})=>{clean();if(data.error)reject(Error(data.error));else resolve(data);};
       w.onerror=e=>{e.preventDefault();fallback();};
-      w.postMessage({costs,loop});
+      w.postMessage({costs,loop,params});
     }catch{fallback();}
   });
 }
@@ -97,9 +127,26 @@ async function fromProvider(ps,mode,table,provider,signal) {
   }
   return {shapes,legs,snaps,source:provider};
 }
+// Reuse matrices and geometry only for the matching mode and exact coordinates.
+// A different order must obtain its own geometry, never reuse an old path.
+function exampleData(ps,mode,table){
+  for(const t of samples){
+    if(t.mode!==mode)continue;
+    const ids=ps.map(p=>t.stops.findIndex(q=>xy(q)===xy(p)));
+    if(ids.includes(-1))continue;
+    if(table){
+      const sub=m=>ids.map(i=>ids.map(j=>m[i][j]));
+      return {durations:sub(t.matrix.durations),distances:sub(t.matrix.distances),source:t.road.source};
+    }
+    const route=t.loop?[...t.stops,t.stops[0]]:t.stops;
+    if(routeKey(route,mode)===routeKey(ps,mode))return t.road;
+  }
+}
 async function request(ps,mode,table,signal,report,prefer){
   const key=(table?'matrix':'road')+routeKey(ps,mode);
   if(read(key))return read(key);
+  const sample=exampleData(ps,mode,table);
+  if(sample)return sample;
   const list=mode==='foot'?['OSRM','Valhalla']:['OSRM','OSRM Project','Valhalla'];
   if(prefer && list.includes(prefer))list.unshift(...list.splice(list.indexOf(prefer),1));
   for(const [i,provider] of list.entries()){
@@ -111,17 +158,21 @@ async function request(ps,mode,table,signal,report,prefer){
   }
   throw Error(tr('未能取得完整的','Could not get a complete ')+(mode==='foot'?tr('步行','walking'):tr('驾车','driving'))+tr('路线。请检查网络、出入口或跨海地点后重试。',' route. Check your connection, entrances, or stops across water, then retry.'));
 }
+export function conflict(){
+  return Error(tr('找不到满足分天约束的顺序。请检查指定日期、首末站、天数或手动顺序。','No split found. Check pinned days, first/last stops, day count or manual order.'));
+}
 export async function plan(trip,signal,report){
   const {mode,goal,stops,loop}=trip;
-  let order=stops.map((_,i)=>i),exact=null,source;
+  let order=stops.map((_,i)=>i),exact=null,source,matrix;
   if(loop) order.push(0);
   if(goal!=='manual' && order.length>3){
     report(tr('正在计算站间路程…','Measuring distances between stops…'));
-    const matrix=await request(stops,mode,true,signal,report);
+    matrix=await request(stops,mode,true,signal,report);
     source=matrix.source;
     const costs=matrix[goal+'s'];
     report(tr('正在优化途经顺序…','Optimizing stop order…'));
-    const r=await solve(costs,loop,signal);
+    const r=await solve(costs,loop,signal,{stops,loop,durations:matrix.durations,options:settings(trip)});
+    if(!r.order)throw conflict();
     order=r.order;exact=r.exact;
   }
   signal.throwIfAborted();
@@ -130,18 +181,30 @@ export async function plan(trip,signal,report){
   let road;
   try{road=await request(ps,mode,false,signal,report,source);}
   catch(e){
-    if(ps.length<=20 || signal.aborted) throw e;
-    const parts=[];
-    for(let i=0;i<ps.length-1;i+=16){
-      report(tr('正在生成第 ','Building part ')+(parts.length+1)+tr(' 段路线…',' of the route…'));
-      parts.push(await request(ps.slice(i,i+17),mode,false,signal,report,source));
+    if(signal.aborted)throw e;
+    if(ps.length<=20){
+      // A table is enough for a time estimate, never for drawing a road.
+      matrix??=exampleData(stops,mode,true);
+      if(!matrix)throw e;
+      source=matrix.source;
+      const legs=order.slice(1).map((j,i)=>({duration:matrix.durations[order[i]][j],distance:matrix.distances[order[i]][j]}));
+      if(!legs.every(l=>Number.isFinite(l.duration)&&Number.isFinite(l.distance)))throw e;
+      road={legs,shapes:[],snaps:[],source,estimated:true};
+    }else{
+      const parts=[];
+      for(let i=0;i<ps.length-1;i+=16){
+        report(tr('正在生成第 ','Building part ')+(parts.length+1)+tr(' 段路线…',' of the route…'));
+        parts.push(await request(ps.slice(i,i+17),mode,false,signal,report,source));
+      }
+      road={legs:parts.flatMap(r=>r.legs),shapes:parts.flatMap(r=>r.shapes),snaps:parts.flatMap((r,i)=>r.snaps.slice(i?1:0)),source:[...new Set(parts.map(p=>p.source))].join(' / ')};
     }
-    road={legs:parts.flatMap(r=>r.legs),shapes:parts.flatMap(r=>r.shapes),snaps:parts.flatMap((r,i)=>r.snaps.slice(i?1:0)),source:[...new Set(parts.map(p=>p.source))].join(' / ')};
   }
   const tooFar=road.snaps.findIndex(d=>d>(mode==='car'?3000:800));
   if(tooFar>=0)throw Error(tr('「','“')+ps[tooFar].name+tr('」离可通行道路太远，请改选附近的入口或停车场。','” is too far from a drivable road. Choose a nearby entrance or parking lot.'));
   if(road.legs.every(l=>!l.distance))throw Error(tr('所有地点都落在同一个路口，请检查地点或拉开距离。','All places fall on the same intersection. Check the places or spread them out.'));
-  return {stops:loop?ps.slice(0,-1):ps,road:{...road,exact,created:Date.now()}};
+  const result={stops:loop?ps.slice(0,-1):ps,road:{...road,exact,created:Date.now()}};
+  if(!schedule({...trip,...result}))throw conflict();
+  return result;
 }
 
 export function parsePlace(input){
@@ -156,7 +219,7 @@ export function parsePlace(input){
   const ll=(+m[1]).toFixed(5)+', '+(+m[2]).toFixed(5);
   return {name:name || ll,lat:+m[1],lon:+m[2],sub:ll,kind:'坐标'};
 }
-const kindNames={hotel:'酒店',motel:'汽车旅馆',guest_house:'民宿',hostel:'青旅',restaurant:'餐厅',cafe:'咖啡店',bar:'酒吧',museum:'博物馆',gallery:'画廊',park:'公园',aerodrome:'机场',station:'车站',parking:'停车场',bus_stop:'公交站',bicycle_rental:'单车站',viewpoint:'观景点',attraction:'景点',city:'城市',town:'城镇',village:'村庄',house:'地址',street:'街道',hospital:'医院',supermarket:'超市',university:'大学',mall:'商场',fast_food:'快餐',pub:'酒吧',tourism:'景点',shop:'商店',peak:'山峰',entrance:'入口',platform:'站台',district:'地区',locality:'地名',memorial:'纪念地',monument:'纪念碑',airport:'机场'};
+const kindNames={national_park:'公园',artwork:'地标',historic:'地标',picnic_site:'观景点',hotel:'酒店',motel:'汽车旅馆',guest_house:'民宿',hostel:'青旅',restaurant:'餐厅',cafe:'咖啡店',bar:'酒吧',museum:'博物馆',gallery:'画廊',park:'公园',aerodrome:'机场',station:'车站',parking:'停车场',bus_stop:'公交站',bicycle_rental:'单车站',viewpoint:'观景点',attraction:'景点',city:'城市',town:'城镇',village:'村庄',house:'地址',street:'街道',hospital:'医院',supermarket:'超市',university:'大学',mall:'商场',fast_food:'快餐',pub:'酒吧',tourism:'景点',shop:'商店',peak:'山峰',entrance:'入口',platform:'站台',district:'地区',locality:'地名',memorial:'纪念地',monument:'纪念碑',airport:'机场'};
 const join=items=>[...new Set(items.filter(Boolean))].join(', ');
 export async function photon(query,near,signal){
   const qs=new URLSearchParams({q:query,limit:12});

@@ -2,7 +2,7 @@ const KEY='wayfold-lang';
 function initial(){
   if(typeof WorkerGlobalScope!=='undefined'&&/^lang:(zh|en)$/.test(self.name))return self.name.slice(5);
   try{const saved=localStorage.getItem(KEY);if(saved==='zh'||saved==='en')return saved;}catch{}
-  return /^zh/i.test(navigator.language||'')?'zh':'en';
+  return /^zh/i.test(globalThis.navigator?.language||'')?'zh':'en';
 }
 export const lang=initial();
 export const tr=(zh,en)=>lang==='en'?en:zh;

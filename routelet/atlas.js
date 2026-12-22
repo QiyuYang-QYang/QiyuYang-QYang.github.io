@@ -1,6 +1,9 @@
 import {installMap} from './basemap.js';
 import {icon,$,$$,esc,mobile} from './icons.js';
-import {decode} from './network.js';
+import {legPaths} from './network.js';
+import {dayColor} from './days.js';
+import {tr} from './i18n.js';
+
 const latlon=p=>[p.lat,p.lon];
 export function atlas(events){
   const map=L.map('map',{zoomControl:false,zoomSnap:.1,zoomDelta:1,minZoom:2,maxZoom:19,preferCanvas:false,worldCopyJump:true,attributionControl:true,keyboard:true,boxZoom:false});
@@ -15,12 +18,18 @@ export function atlas(events){
     const x=hidden||mobile()?0:panel.right, bottom=mobile()&&!hidden?Math.max(160,panel.top):h;
     return {x,w,h,bottom};
   }
-  function fit(){
+  let active=0, dayPlan;
+  function fit(day=0){
+    if(!dayPlan?.days[day-1])day=0;
+    active=day;highlight();
     if(!stops.length){if(!map._loaded)map.setView([39.2,-98.1],4);return;}
     const {x,w,h,bottom}=mapBounds(),narrow=mobile();
     const px=narrow?32:Math.min(100,Math.max(40,(w-x)*.115));
-    const bounds=L.latLngBounds(stops.map(latlon));
-    for(const path of paths)bounds.extend(L.latLngBounds(path));
+    const block=dayPlan?.days[day-1];
+    const targets=block?stops.slice(Math.max(0,block.from-1),block.to):stops;
+    const bounds=L.latLngBounds(targets.map(latlon));
+    paths.forEach((path,i)=>{ if(!day||dayPlan.legs[i]===day)bounds.extend(L.latLngBounds(path)); });
+    if(block && dayPlan.legs.length===stops.length && block.to===stops.length)bounds.extend(latlon(stops[0]));
     const top=narrow?78:Math.min(150,h*.185),bot=narrow?36:Math.min(130,h*.155);
     map.stop().fitBounds(bounds,{paddingTopLeft:[x+px,top],paddingBottomRight:[px+(narrow?13:18),h-bottom+bot],maxZoom:stops.length===1?14:17.4,animate:false});
     redraw();
@@ -38,7 +47,8 @@ export function atlas(events){
     const dots=stops.map(p=>map.latLngToContainerPoint(latlon(p)));
     const spacing=mobile()?86:125;
     let next=spacing*.58;
-    for(const path of paths){
+    for(const [idx,path] of paths.entries()){
+      if(active && dayPlan.legs[idx]!==active)continue;
       let prev=map.latLngToContainerPoint(path[0]);
       for(let i=1;i<path.length;i++){
         const cur=map.latLngToContainerPoint(path[i]),len=prev.distanceTo(cur);
@@ -94,6 +104,7 @@ export function atlas(events){
       const p=coords[i],label=m.getElement()?.querySelector('.tag');
       if(!label)return;
       label.style.visibility='hidden';
+      if(active && dayPlan.of[i]!==active)return;
       if(p.x<x||p.x>w||p.y<0||p.y>bottom || (markers.length>14 && map.getZoom()<13))return;
       const tw=label.offsetWidth,th=label.offsetHeight;
       const options=[[0,-th/2-25],[0,th/2+24],[tw/2+24,0],[-tw/2-24,0],[tw/2+2,th/2+23],[-tw/2-2,th/2+23],[-tw/2-2,-th/2-23],[tw/2+2,-th/2-23]];
@@ -117,26 +128,32 @@ export function atlas(events){
     clearTimeout(timer);
     timer=setTimeout(()=>{layout();drawArrows();},15);
   }
-  function render(trip,focus=true,units='km'){
+  function highlight(){
+    lines.eachLayer(layer=>layer.setStyle({opacity:layer.options.strength*(active && layer.options.day!==active ? .15:1)}));
+    markers.forEach((m,i)=>m.setOpacity(active && dayPlan.of[i]!==active ? .3:1));
+  }
+  function render(trip,focus=true,units='km',plan=null){
+    dayPlan=plan;active=0;
     stops=trip.stops;
     pins.clearLayers();lines.clearLayers();arrows.clearLayers();
     markers=[];
-    paths=trip.road?.shapes.map(decode)||[];
-    for(const path of paths){
-      const common={lineCap:'round',lineJoin:'round',interactive:false,smoothFactor:.7};
-      L.polyline(path,{...common,color:'#985339',opacity:.17,weight:11}).addTo(lines);
-      L.polyline(path,{...common,color:'#fffdf9',opacity:1,weight:9.5}).addTo(lines);
-      L.polyline(path,{...common,color:'#ee4d24',opacity:1,weight:6.2}).addTo(lines);
-      L.polyline(path,{...common,color:'#ff6438',opacity:1,weight:4.1}).addTo(lines);
+    paths=legPaths(trip.road,stops);
+    for(const [i,path] of paths.entries()){
+      if(path.length<2)continue;
+      const day=plan?.legs[i]||1;
+      const common={day,lineCap:'round',lineJoin:'round',interactive:false,smoothFactor:.7};
+      for(const [color,weight,strength] of [['#735641',11,.18],['#fffdf9',9.5,1],[dayColor(day),5.8,1]])
+        L.polyline(path,{...common,color,weight,opacity:strength,strength}).addTo(lines);
     }
 
     stops.forEach((p,i)=>{
       const a=i===0,b=i===stops.length-1&&!trip.loop&&!a;
 
       const symbol=a?'<span class="origin"></span>':b?icon('flag',19):i;
-      const html='<i class="spoke" hidden></i><span class="dot '+(a?'start':b?'end':'')+'">'+symbol+'</span><span class="tag">'+esc(p.name)+'</span>';
+      const d=plan?.of[i]||1;
+      const html='<i class="spoke" hidden></i><span style="background:'+dayColor(d)+'" class="dot '+(a?'start':b?'end':'')+'">'+symbol+'</span><span class="tag">'+esc(p.name)+'</span>';
       const m=L.marker(latlon(p),{icon:L.divIcon({className:'pin',html,iconSize:[36,36],iconAnchor:[18,18]}),alt:p.name,keyboard:true,riseOnHover:true,zIndexOffset:a||b?1000:0,autoPanOnFocus:false}).addTo(pins);
-      const accessible=()=>m.getElement()?.setAttribute('aria-label',p.name);m.on('add',accessible);accessible();
+      const accessible=()=>m.getElement()?.setAttribute('aria-label',(plan?tr('第 '+d+' 天','Day '+d)+' · ':'')+p.name);m.on('add',accessible);accessible();
       m.on('click',e=>{L.DomEvent.stopPropagation(e);events.marker(i,m.getElement());});
       markers.push(m);
     });

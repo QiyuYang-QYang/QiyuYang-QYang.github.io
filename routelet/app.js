@@ -1,3 +1,5 @@
+import {stay,settings,schedule,dayColor,clock} from './days.js';
+import {dayName,dayHeading,durationText,mins,dayBar,daysDialog,groupHtml,visitDialog,timeBadge,assumptions} from './day-ui.js';
 import {icon,esc,span,btn,$,$$,mobile} from './icons.js';
 import {tr,lang,setLang,applyStatic,kindName,sampleName} from './i18n.js';
 import {atlas} from './atlas.js';
@@ -10,10 +12,41 @@ const key='wayfold-trips-1';
 function readState(){try{return JSON.parse(localStorage.getItem(key))||{};}catch{return {};}}
 const state=readState();
 state.trips??=[];state.units??='km';
-const fromSample=d=>{const {matrix,...row}=d;return {...clone(row),name:sampleName(row.name),demo:true};};
+// Editable examples have hand-set dwell times, not live POI estimates.
+const dwell={sf:[60,30,30,60,45,25],phl:[120,90,20,60,30,45],az2:[0,90,60,180,120,60,240,180]};
+const fromSample=d=>{const {matrix,...row}=d;const copy=clone(row);
+  copy.stops.forEach((p,i)=>{p.stay=dwell[d.id]?.[i];});
+  return {...copy,name:sampleName(row.name),demo:true};};
 let current=state.trips.find(t=>t.id===state.active)||fromSample(samples.find(t=>t.id===state.active)||samples[0]);
 let previous=null,task=null,editing=null,picking=null,dialogAction=null,menuAction=null,toastTimer,toastFn,priorFocus,drag,handleY;
 let mapPin=null,userPanned=false;
+let activePlan=null, focusedDay=0;
+const folded=new Set();
+function resetDays(){folded.clear();focusedDay=0;}
+function adjust(change) {
+  hideDialog();resetDays();
+  mutate(change,false,false);
+  // Re-split an existing itinerary immediately. The primary button can then
+  // search a different order. A new day pin may require that search now.
+  if(current.road&&(!activePlan || activePlan.overflow) && current.goal!=='manual')run(true);
+  else if(current.road&&!activePlan)toast(tr('当前顺序无法满足分天要求，请修改约束或选择时间优先。','The current order conflicts with the constraints. Edit them or choose Fastest.'),tr('撤销','Undo'),undo,true);
+}
+function visit(i){visitDialog(current,i,dialog,adjust);}
+function showDay(d){
+  if(!activePlan)return;
+  focusedDay=focusedDay===d?0:d;
+  $$('[data-act="viewDay"]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===focusedDay));
+  if(mobile()&&$body.classList.contains('expanded'))setSheet('default',false);
+  setTimeout(()=>viewer.fit(focusedDay),mobile()?245:0);
+}
+function dailyRows(t,plan){
+  return plan.days.map(b=>{
+    let rows=t.stops.slice(b.from,b.to).map((p,i)=>row(p,i+b.from)).join('');
+    if(t.loop && b.to===t.stops.length)rows+=row(t.stops[0],b.to,true);
+    return groupHtml(b,rows,folded.has(b.d));
+  }).join('');
+}
+
 
 const formatCoord=p=>p.lat.toFixed(6)+', '+p.lon.toFixed(6);
 const dist=meters=>{
@@ -73,7 +106,8 @@ function dialog(title,html,handler){
   const d=$('#dialog');
   d.innerHTML='<div class="dialoghead"><h2 id="dialog-title">'+esc(title)+'</h2><button class="iconbtn" data-act="close" aria-label="'+tr('关闭','Close')+'">'+icon('x',18)+'</button></div>'+html;
   dialogAction=handler;d.scrollTop=0;
-  ($('input',d)||$('button',d))?.focus({preventScroll:true});
+  const field=$('.day-form',d)&&mobile()?null:$('input',d);
+  (field||$('button',d))?.focus({preventScroll:true});
 }
 function promptText(title,value,cb,placeholder='',info=''){
   dialog(title,info+'<input class="box" id="edittext" maxlength="120" placeholder="'+esc(placeholder)+'" aria-label="'+esc(title)+'" value="'+esc(value)+'"><div class="dialog-actions"><button data-act="close" class="secondary">'+tr('取消','Cancel')+'</button><button class="cta" data-act="submit">'+tr('确定','OK')+'</button></div>',a=>{
@@ -84,10 +118,11 @@ function promptText(title,value,cb,placeholder='',info=''){
 function clearTask(){task?.abort();task=null;}
 function mutate(fun,invalidate=true,focus=true){
   endPick();clearTask();hideMenu();backup();fun(current);
-  if(invalidate)current.road=null;
+  if(invalidate){current.road=null;resetDays();}
   persist();render(focus);
 }
 function undo(){
+  resetDays();
   if(!previous)return;
   clearTask();
   const old=current;current=previous;previous=null;
@@ -95,6 +130,7 @@ function undo(){
   persist();render();
 }
 function activate(t){
+  resetDays();
   $('#toast').hidden=true;
   clearTask();endSearch();endPick();hideMenu();hideDialog();previous=null;current=t;
   $('#itinerary').scrollTop=0;
@@ -114,6 +150,7 @@ function row(p,i,back=false){
   const label=back?tr('返回起点','Back to start'):rowRole(i);
   const inner=back?span(p.name,tr('回到起点','Return to start')):span(p.name,p.sub);
   return '<div class="row" data-id="'+i+'">'+step(i,current.stops.length,current.loop)+'<div class="field"><button class="editstop" title="'+esc(label+' · '+p.name+' · '+p.sub)+'" aria-label="'+esc(label+' '+p.name+tr('，更换地点',', change place'))+'" data-act="edit" data-i="'+(back?0:i)+'">'+inner+'</button>'+
+    (back?'':timeBadge(p,i))+
     (back?'<button data-act="loop" class="iconbtn" aria-label="'+tr('取消返回起点','Don\'t return to start')+'">'+icon('x',17)+'</button>':'<button data-act="place" class="mini" data-i="'+i+'" aria-label="'+esc(p.name)+tr(' 选项',' options')+'" title="'+tr('设为起终点、移除或更改地点','Set as start or end, remove, or change')+'">'+icon('dots',16)+'</button><button data-act="grip" data-i="'+i+'" class="grip mini" aria-label="'+tr('拖动排序或用上下键调整','Drag to reorder, or use the arrow keys')+'" title="'+tr('拖动排序','Drag to reorder')+'">'+icon('grip',17)+'</button>')+'</div></div>';
 }
 function placeholder(first){
@@ -133,7 +170,10 @@ function render(focus=true){
   $('#goal').innerHTML=icon('sliders',16)+goals[goal]+icon('down',14);
   $('#loop').setAttribute('aria-checked',loop);
   $('#count').textContent=stops.length;
-  $('#stops').innerHTML=stops.map((p,i)=>row(p,i)).join('')+(!stops.length?placeholder(true):'')+(loop&&stops.length?row(stops[0],stops.length,true):stops.length<2?placeholder(false):'');
+  activePlan=schedule(current);
+  focusedDay=0;
+  $('#dayBar').innerHTML=dayBar(current,activePlan);
+  $('#stops').innerHTML=activePlan?dailyRows(current,activePlan):stops.map((p,i)=>row(p,i)).join('')+(!stops.length?placeholder(true):'')+(loop&&stops.length?row(stops[0],stops.length,true):stops.length<2?placeholder(false):'');
   $$('#stops .row').forEach(el=>{
     let idx=Number(el.dataset.id);if(idx===stops.length)idx=0;
     el.addEventListener('mouseenter',()=>viewer.flash(idx,true));
@@ -143,13 +183,14 @@ function render(focus=true){
   if(road){
     const totals=total(road);
     const bold=s=>s.replace(/([\d,.]+)/g,'<b>$1</b>');
-    $('#summary').innerHTML='<div class="brief">'+icon('route',18)+'<span>'+bold(dist(totals.distance))+'</span></div><div class="brief">'+icon('clock',17)+'<span>'+bold(time(totals.duration))+'</span></div><button data-act="details">'+tr('详情','Details')+icon('right',15)+'</button>';
+    $('#summary').innerHTML='<div class="brief">'+icon('route',18)+'<span>'+bold(dist(totals.distance))+'</span></div><div class="brief">'+icon(mode==='car'?'car':'walk',17)+'<span>'+(road.estimated?'≈ ':'')+bold(time(totals.duration))+'</span></div><button data-act="details">'+tr('详情','Details')+icon('right',15)+'</button>';
   }
   $('#share').disabled=stops.length<2;
   $('#quickAdd').disabled=stops.length>=50;$('#add').disabled=stops.length>=50;
-  planButton();viewer.render(current,focus,state.units);
+  planButton();viewer.render(current,focus,state.units,activePlan);
+  $('#summary').title=tr('仅路程和交通时间，分天标题含停留','Travel only. Day totals include visits.');
 }
-async function run(){
+async function run(keepBackup=false){
   $('#toast').hidden=true;endPick();
   if(task){clearTask();planButton();toast(tr('已取消规划','Planning canceled'));return;}
   if(current.stops.length<2){openSearch('add');return;}
@@ -162,16 +203,20 @@ async function run(){
     if(Date.now()-t0<300)await new Promise(r=>setTimeout(r,300));
     if(task!==controller)return;
     const reordered=result.stops.some((s,i)=>s!==current.stops[i]);
-    if(reordered)backup();
+    if(reordered && keepBackup!==true)backup();
+    resetDays();
     Object.assign(current,result);
     $('#itinerary').scrollTop=0;persist();setSheet('default');render();
     const far=result.road.snaps.findIndex(d=>d>(current.mode==='car'?200:90));
-    if(far!==-1)toast(tr('「','“')+(current.stops[far]||current.stops[0]).name+tr('」距可通行道路约 ','” is about ')+dist(result.road.snaps[far])+tr('，请核对入口。',' from a drivable road. Check the entrance.'),tr('详情','Details'),details,true);
+    if(activePlan?.overflow)toast(tr('有行程超出最晚结束时间，详见每日安排。','One or more days run late. Check the daily schedule.'),tr('详情','Details'),details,true);
+    else if(result.road.estimated)toast(tr('路网轨迹暂不可用，仅显示站间时间估算。','Geometry unavailable. Showing road time estimates only.'),tr('重试','Retry'),()=>run(),true);
+    else if(far!==-1)toast(tr('「','“')+(current.stops[far]||current.stops[0]).name+tr('」距可通行道路约 ','” is about ')+dist(result.road.snaps[far])+tr('，请核对入口。',' from a drivable road. Check the entrance.'),tr('详情','Details'),details,true);
     else if(reordered)toast(tr('已优化 ','Reordered ')+current.stops.length+tr(' 个地点的顺序',' stops'),tr('撤销','Undo'),undo);
-    else toast(current.goal==='manual'?tr('已按当前顺序规划','Planned in this order'):result.road.exact===false?tr('已生成推荐顺序','Suggested order ready'):current.stops.length<4?tr('已生成路线','Route ready'):tr('已规划路线，原顺序无需调整','Route planned. The order was already best.'));
+    else toast(current.goal==='manual'?tr('已按当前顺序规划','Planned in this order'):result.road.exact===false?tr('已生成推荐顺序','Suggested order ready'):current.stops.length<4?tr('已生成路线','Route ready'):tr('已按原顺序规划','Route ready. Kept the original order.'));
   }catch(e){
     if(task!==controller)return;
-    toast(e.message||tr('路线服务暂时不可用，请重试。','The routing service is unavailable. Please retry.'),tr('重试','Retry'),run,true);
+    const canUndo=keepBackup===true && previous;
+    toast(e.message||tr('路线服务暂时不可用，请重试。','The routing service is unavailable. Please retry.'),canUndo?tr('撤销','Undo'):tr('重试','Retry'),canUndo?undo:run,true);
   }finally{if(task===controller){task=null;planButton();}}
 }
 function setSheet(type,refit=true){
@@ -187,7 +232,7 @@ applyStatic();
 $$('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon));
 
 const viewer=atlas({
-  isExample:()=>current.demo&&current.id==='sf',
+  isExample:()=>current.stops.length>0 && current.stops.every(p=>samples[0].stops.some(q=>p.lat===q.lat&&p.lon===q.lon)),
   fail:failed=>toast(failed?tr('未能加载地图。请检查网络后重试。','Couldn\'t load the map. Check your connection and retry.'):tr('已切换到标准街道图层','Switched to the standard street map')),
   marker:(i,node)=>picking?usePoint(current.stops[i],picking):pointMenu(i,node,true),
   click:p=>{hideMenu();if(picking)pickPoint(p);},
@@ -201,8 +246,13 @@ function moreStops(){
   const overflow=$('#stops').offsetHeight+76>list.clientHeight;
   $('#quickAdd').hidden=!overflow||current.stops.length===0;
 }
-new ResizeObserver(moreStops).observe($('#itinerary'));
-new ResizeObserver(moreStops).observe($('#stops'));
+let addFrame;
+const listObserver=new ResizeObserver(()=>{
+  cancelAnimationFrame(addFrame);
+  addFrame=requestAnimationFrame(moreStops);
+});
+listObserver.observe($('#itinerary'));
+listObserver.observe($('#stops'));
 
 let queryTimer,queryController;
 const valid=q=>q && q.lat<=85.05 && q.lat>=-85.05 && q.lon>=-180 && q.lon<=180;
@@ -351,7 +401,11 @@ function usePoint(p,opts){
   const pos=index==='firstEnd'||index==='firstStart'?0:index==='add'?current.stops.length-Number(!asEnd&&!current.loop&&current.stops.length>=2):index;
   endSearch();endPick();
   mutate(t=>{
-    t.stops.splice(pos,typeof index==='string'?0:1,{...p});
+    const point={...p};
+    // Search history can include another trip's assignments.
+    delete point.day;delete point.anchor;
+    if(typeof index!=='string')Object.assign(point,{day:t.stops[pos].day,anchor:t.stops[pos].anchor});
+    t.stops.splice(pos,typeof index==='string'?0:1,point);
     if((t.stops.length===1||index==='firstStart')&&t.name===tr('新路线','New route')&&index!=='firstEnd')t.name=tr((p.city||p.name)+' 出发','From '+(p.city||p.name));
   });
   setSheet('default');
@@ -371,6 +425,21 @@ function locate(choose=false){
     else {userPanned=true;viewer.locate(p);}
   },()=>toast(tr('定位不可用，请检查浏览器权限或手动选点。','Location unavailable. Check browser permissions or pick manually.')),{timeout:10000,maximumAge:60000});
 }
+function moveBetweenDays(from,to,d){
+  const n=current.stops.length;
+  if(!activePlan || !d || activePlan.of[from]===d)return move(from,to,true);
+  if(from===0 || (!current.loop&&from===n-1)){
+    toast(tr('固定起终点无法跨天拖动。','Fixed endpoints cannot move to a different day.')); return;
+  }
+  const count=activePlan.days.length;
+  const target=Math.max(1,Math.min(to,n-1-Number(!current.loop)));
+  resetDays();
+  mutate(t=>{
+    t.days={...settings(t),count};
+    const [p]=t.stops.splice(from,1);p.day=d;t.stops.splice(target,0,p);
+  });
+  run(true);
+}
 function move(from,to,markManual=false){
   const n=current.stops.length;
   if(from===to||from<0||to<0||from>=n||to>=n)return;
@@ -382,10 +451,12 @@ function pointMenu(i,anchor,onMap=false){
   if(!p)return;
   const heading='<div class="pophead">'+span(p.name,p.sub)+'</div>';
   showMenu(anchor,heading+
+    btn('visit','clock',tr('停留与分天','Visit time and day'),mins(stay(p)))+
     (onMap?'':btn('focus','locate',tr('在地图上查看','Show on map')))+
     (i>0?btn('start','start',tr('设为起点','Set as start')):'')+
     (i!==n-1||current.loop?btn('end','flag',i===0?tr('终点也选这里','End here too'):tr('设为终点','Set as end')):'')+
     btn('replace','search',tr('更换地点','Change place'))+btn('rename','edit',tr('修改地点名称','Rename place'))+btn('del','trash',tr('移除地点','Remove place'),'','style="color:#ce4222"'),a=>{
+    if(a==='visit')visit(i);
     if(a==='focus')focusStop(i);
     if(a==='replace')openSearch(i);
     if(a==='rename')promptText(tr('修改地点名称','Rename place'),p.name,name=>mutate(t=>t.stops[i].name=name,false,false));
@@ -396,9 +467,10 @@ function pointMenu(i,anchor,onMap=false){
 }
 
 function library(){
-  const line=(t,i,demo)=>'<div class="line '+(current.id===t.id?'current':'')+'">'+btn(demo?'example':'saved',t.mode==='car'?'car':'walk',t.name,summary(t),'data-i="'+i+'"')+(demo?'':'<button class="iconbtn" data-act="forget" data-i="'+i+'" aria-label="'+tr('删除路线','Delete route')+'">'+icon('trash',17)+'</button>')+'</div>';
-  dialog(tr('我的路线','My routes'),'<p>'+tr('在当前浏览器自动保存。编辑示例时会创建自己的副本。','Saved automatically in this browser. Editing a sample makes your own copy.')+'</p><div class="tracks">'+(state.trips.length?'<h3>'+tr('已保存','Saved')+'</h3>'+state.trips.map((t,i)=>line(t,i,false)).join(''):'')+'<h3>'+tr('示例路线','Samples')+'</h3>'+samples.map((t,i)=>line(t,i,true)).join('')+'</div><div class="dialog-actions"><button data-act="new" class="cta">'+icon('plus')+tr('新建路线','New route')+'</button></div>',(a,i)=>{
+  const line=(t,i,demo)=>'<div class="line '+(current.id===t.id?'current':'')+'">'+btn(demo?'example':'saved',t.mode==='car'?'car':'walk',demo?sampleName(t.name):t.name,summary(t),'data-i="'+i+'"')+(demo?'':'<button class="iconbtn" data-act="forget" data-i="'+i+'" aria-label="'+tr('删除路线','Delete route')+'">'+icon('trash',17)+'</button>')+'</div>';
+  dialog(tr('我的路线','My routes'),'<p>'+tr('在当前浏览器自动保存。编辑示例时会创建自己的副本。','Saved automatically in this browser. Editing a sample makes your own copy.')+'</p><div class="tracks">'+(state.trips.length?'<h3>'+tr('已保存','Saved')+'</h3>'+state.trips.map((t,i)=>line(t,i,false)).join(''):'')+'<h3>'+tr('示例路线','Samples')+'</h3>'+samples.map((t,i)=>line(t,i,true)).join('')+'</div><div class="dialog-actions"><button data-act="pasteTrip" class="secondary">'+tr('导入链接','Import link')+'</button><button data-act="new" class="cta">'+icon('plus')+tr('新建路线','New route')+'</button></div>',(a,i)=>{
     if(a==='new')newTrip();
+    if(a==='pasteTrip')pasteTrip();
     if(a==='saved')activate(state.trips[i]);
     if(a==='example')activate(fromSample(samples[i]));
     if(a==='forget'){
@@ -420,12 +492,16 @@ function details(){
   if(!road)return;
   const ps=itinerary(),r=road.legs;
   let html='<div class="cardtext">'+span(summary(current),goals[current.goal]+' · '+(road.exact===false?tr('近似优化 · ','Approximate · '):'')+road.source)+'</div><div class="journey">';
+  if(road.estimated)html+='<p class="warn">'+tr('仅有路网矩阵估算，尚未取得道路轨迹。','Road matrix estimates only. Route geometry unavailable.')+'</p>';
+  const startLabel=clock(settings(current).start);
   ps.forEach((p,i)=>{
+    const part=activePlan?.days.find(b=>b.from===i);
+    if(part)html+=dayHeading(part)+'<p>'+startLabel+' · '+tr('交通 ','Travel ')+durationText(part.drive)+' · '+tr('停留 ','Visits ')+durationText(part.duration-part.drive)+'</p>';
+    if(r[i-1])html+='<div class="leg">'+icon(current.mode==='car'?'car':'walk',16)+dist(r[i-1].distance)+' · '+time(r[i-1].duration)+'<a style="margin-left:auto" href="'+esc(google(ps.slice(i-1,i+1)))+'" target="_blank" rel="noopener" aria-label="'+tr('Google Maps 分段导航','Navigate this leg in Google Maps')+'">'+icon('navigation',16)+'</a></div>';
     const far=road.snaps[i]>(current.mode==='car'?200:90);
-    html+='<div class="line">'+step(i,stops.length,loop)+'<span class="words"><strong>'+esc(p.name)+'</strong>'+(far?'<small class="warn">'+tr('距可通行道路约 ','About ')+dist(road.snaps[i])+tr('，请核对入口',' from a drivable road. Check the entrance')+'</small>':'')+'</span></div>';
-    if(r[i])html+='<div class="leg">'+icon(current.mode==='car'?'car':'walk',16)+dist(r[i].distance)+' · '+time(r[i].duration)+'<a style="margin-left:auto" href="'+esc(google(ps.slice(i,i+2)))+'" target="_blank" rel="noopener" aria-label="'+tr('Google Maps 分段导航','Navigate this leg in Google Maps')+'">'+icon('navigation',16)+'</a></div>';
+    html+='<div class="line">'+step(i,stops.length,loop)+'<span class="words"><strong>'+esc(p.name)+'</strong>'+(i<stops.length?'<small>'+tr('停留 ','Visit ')+mins(stay(p))+'</small>':'')+(far?'<small class="warn">'+tr('距可通行道路约 ','About ')+dist(road.snaps[i])+tr('，请核对入口',' from a drivable road. Check the entrance')+'</small>':'')+'</span></div>';
   });
-  html+='</div><p style="margin-top:14px">'+tr('预计用时不含停留时间或实时拥堵。请以现场通行情况为准。','Times exclude stops and live traffic. Follow conditions on the ground.')+'</p><div class="dialog-actions"><button class="cta" data-act="export">'+icon('share',18)+tr('导出路线与导航','Export route and navigation')+'</button></div>';
+  html+='</div>'+assumptions()+'<p style="margin-top:14px">'+tr('分天含停留。总里程旁的时长仅计交通。','Day totals include visits. The route summary shows travel time only.')+'</p><div class="dialog-actions"><button class="cta" data-act="export">'+icon('share',18)+tr('导出路线与导航','Export route and navigation')+'</button></div>';
   dialog(tr('分段路程','Legs'),html,a=>{if(a==='export')exportRoute();});
 }
 function downloadGPX(){
@@ -433,28 +509,29 @@ function downloadGPX(){
   let xml='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Routelet" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>'+esc(current.name)+'</name><desc>Route data © OpenStreetMap contributors</desc></metadata>';
   xml+=ps.map(p=>'<wpt lat="'+p.lat+'" lon="'+p.lon+'"><name>'+esc(p.name)+'</name></wpt>').join('');
   xml+='<rte><name>'+esc(current.name)+'</name>'+ps.map(p=>'<rtept lat="'+p.lat+'" lon="'+p.lon+'"><name>'+esc(p.name)+'</name></rtept>').join('')+'</rte>';
-  if(current.road)xml+='<trk><name>'+esc(current.name)+'</name>'+current.road.shapes.map(s=>'<trkseg>'+decode(s).map(([y,x])=>'<trkpt lat="'+y+'" lon="'+x+'"/>').join('')+'</trkseg>').join('')+'</trk>';
+  if(current.road?.shapes.length)xml+='<trk><name>'+esc(current.name)+'</name>'+current.road.shapes.map(s=>'<trkseg>'+decode(s).map(([y,x])=>'<trkpt lat="'+y+'" lon="'+x+'"/>').join('')+'</trkseg>').join('')+'</trk>';
   xml+='</gpx>';
   const url=URL.createObjectURL(new Blob([xml],{type:'application/gpx+xml'}));
   const a=document.createElement('a');a.href=url;a.download=current.name.replace(/[\\/:*?"<>|]/g,'_')+'.gpx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 async function copyItinerary(){
-  const text=[current.name,summary(current),...itinerary().map((p,i)=>[String(i+1)+'. '+p.name,p.sub,formatCoord(p),current.road?.legs[i]?dist(current.road.legs[i].distance)+' · '+time(current.road.legs[i].duration):''].filter(Boolean).join('  '))].join('\n');
+  const text=[current.name,summary(current),...(current.road?.estimated?[tr('路网估算，暂无道路轨迹','Estimates only. No route geometry.')]:[]),...itinerary().map((p,i)=>[activePlan?dayName(activePlan.of[i]||activePlan.days.length):'',String(i+1)+'. '+p.name,i<current.stops.length?mins(stay(p)):'',p.sub,formatCoord(p),current.road?.legs[i-1]?tr('至本站 ','To this stop ')+dist(current.road.legs[i-1].distance)+' · '+time(current.road.legs[i-1].duration):''].filter(Boolean).join('  '))].join('\n');
   try{await navigator.clipboard.writeText(text);toast(tr('已复制行程','Itinerary copied'));}
   catch{dialog(tr('复制行程','Copy itinerary'),'<textarea readonly class="box" rows="12" style="width:100%">'+esc(text)+'</textarea>');$('#dialog textarea').select();}
 }
 function exportRoute(){
   const ps=itinerary(),max=mobile()?4:10;
   let links='';
-  for(let i=0;i<ps.length-1;i+=max){
-    const part=ps.slice(i,i+max+1);
-    links+='<a class="menurow" href="'+esc(google(part))+'" target="_blank" rel="noopener">'+icon('navigation',20)+span((ps.length>max+1?tr('第 ','Part ')+(Math.floor(i/max)+1)+tr(' 段 · ',' · '):'')+tr('在 Google Maps 打开','Open in Google Maps'),part[0].name+tr(' 至 ',' to ')+part.at(-1).name)+'</a>';
+  const ranges=activePlan?.days.map(b=>[Math.max(0,b.from-1),b.to+Number(current.loop&&b.to===current.stops.length),b.d])||[[0,ps.length,1]];
+  for(const [lo,hi,d] of ranges)for(let i=lo;i<hi-1;i+=max){
+    const part=ps.slice(i,Math.min(hi,i+max+1));
+    links+='<a class="menurow" href="'+esc(google(part))+'" target="_blank" rel="noopener">'+icon('navigation',20)+span((ranges.length>1?dayName(d)+' · ':'')+(hi-lo>max+1?tr('第 ','Part ')+(Math.floor((i-lo)/max)+1)+tr(' 段 · ',' · '):'')+tr('在 Google Maps 打开','Open in Google Maps'),part[0].name+tr(' 至 ',' to ')+part.at(-1).name)+'</a>';
   }
-  dialog(tr('导出路线与导航','Export route and navigation'),'<div class="cardtext">'+span(current.name,summary(current))+'</div>'+links+'<p>'+(ps.length>max+1?tr('为保留所有地点，已按导航上限分段。','Split into parts to keep every place within the navigation limit. '):'')+tr('Google Maps 会按当前顺序重新计算道路。','Google Maps recalculates roads in this order. ')+(!current.road?tr('尚未自动规划，将使用列表中的顺序。','Not planned yet, so the list order is used.'):'')+'</p><div class="separate">'+btn('copy','copy',tr('复制行程','Copy itinerary'))+btn('link','route',tr('复制地点链接','Copy place link'),tr('含地点与坐标，可在自己的其他设备导入','Places and coordinates, to import on your other devices'))+btn('gpx','download',tr('下载 GPX 文件','Download GPX'),current.road?tr('包含地点和实际路线轨迹','Includes places and the route track'):tr('仅含当前地点和顺序','Places and order only'))+'</div>',a=>{if(a==='gpx')downloadGPX();if(a==='copy')copyItinerary();if(a==='link')copyRouteLink();});
+  dialog(tr('导出路线与导航','Export route and navigation'),'<div class="cardtext">'+span(current.name,summary(current))+'</div>'+links+'<p>'+(ps.length>max+1?tr('为保留所有地点，已按导航上限分段。','Split into parts to keep every place within the navigation limit. '):'')+tr('Google Maps 会按当前顺序重新计算道路。','Google Maps recalculates roads in this order. ')+(!current.road?tr('尚未自动规划，将使用列表中的顺序。','Not planned yet, so the list order is used.'):'')+'</p><div class="separate">'+btn('copy','copy',tr('复制行程','Copy itinerary'))+btn('link','route',tr('复制地点链接','Copy place link'),tr('含坐标、停留时长和分天设置','Includes coordinates, visit times and day settings'))+btn('gpx','download',tr('下载 GPX 文件','Download GPX'),current.road?.shapes.length?tr('包含地点和实际路线轨迹','Includes places and the route track'):tr('仅含当前地点和顺序','Places and order only'))+'</div>',a=>{if(a==='gpx')downloadGPX();if(a==='copy')copyItinerary();if(a==='link')copyRouteLink();});
 }
 function about(){
   dialog(tr('路线与地图数据','Route and map data'),'<p>'+tr('搜索由 Photon 提供，更多地标和城市来自 Wikipedia 与 GeoNames（Open-Meteo）。公开记录可能遗漏新门店或入口。可粘贴坐标，或在地图选点后自定义名称。','Search uses Photon, with more landmarks and cities from Wikipedia and GeoNames (Open-Meteo). Public records can miss new shops or entrances. You can paste coordinates, or pick on the map and name the place.')+'</p>'+
-  '<p id="fresh"></p><h3>'+tr('如何规划','How planning works')+'</h3><p>'+tr('首尾固定，最多输入 50 个地点。中间地点不超过 16 个时精确计算访问顺序，更多时采用近似优化。距离优先比较路网服务返回的各段推荐路线里程。公共服务有时会限制范围或请求频率。','Start and end stay fixed, with up to 50 places. With 16 or fewer stops in between, the order is solved exactly; with more, it is approximated. Shortest compares the distance of each recommended leg from the routing service. Public services sometimes limit area or request rate.')+'</p>'+
+  '<p id="fresh"></p><h3>'+tr('如何规划','How planning works')+'</h3><p>'+tr('首尾固定，最多输入 50 个地点。按路网时间和停留时长切分每天。多日模式会尝试重排地点以减少超时和最忙一天的负担，结果可能为近似解。距离优先比较路网服务返回的各段推荐路线里程。公共服务有时会限制范围或请求频率。','Start and end stay fixed, with up to 50 places. Days include road times and visits. Multi-day search tries different orders to reduce overruns and the busiest day. Results may be approximate. Shortest compares the distance of each recommended leg from the routing service. Public services sometimes limit area or request rate.')+'</p>'+
   '<h3>'+tr('数据来源与隐私','Data sources and privacy')+'</h3><p>'+tr('路线存在当前浏览器。在线搜索会将查询词和附近参考位置发给地点服务，规划时将地点坐标发给 OSRM 或 Valhalla。底图请求会包含当前地图区域。仅在点击核对美国门牌后，完整地址才会提交给美国人口普查局。该服务按号段估算位置。请避免输入敏感信息。','Routes are stored in this browser. Online search sends your query and a nearby reference point to the place service; planning sends stop coordinates to OSRM or Valhalla. Map tiles requests include the current map area. A full address goes to the U.S. Census only when you click the address check, and that service estimates positions from number ranges. Avoid entering sensitive information.')+'</p>'+
   '<p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://project-osrm.org/" target="_blank">OSRM</a> · <a href="https://www.fossgis.de/" target="_blank">FOSSGIS</a> · <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · <a href="https://www.geonames.org/" target="_blank">GeoNames</a> · <a href="https://geocoding.geo.census.gov/" target="_blank">U.S. Census</a></p>');
   const line=$('#fresh');
@@ -501,6 +578,17 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('.pin'))hideMenu();
   if(!b)return;
   switch(a){
+    case 'days':daysDialog(current,activePlan,dialog,adjust);break;
+    case 'stay':visit(i);break;
+    case 'fold':{
+      const wrap=b.closest('.daygroup'), panel=$('.daylist',wrap);
+      panel.hidden=!panel.hidden;
+      if(panel.hidden)folded.add(i);else folded.delete(i);
+      b.setAttribute('aria-expanded',!panel.hidden);
+      $('.i',b).outerHTML=icon(panel.hidden?'right':'down',15);
+      break;
+    }
+    case 'viewDay':showDay(i);break;
     case 'lang':setLang(lang==='en'?'zh':'en');break;
     case 'new':newTrip();break;
     case 'library':library();break;
@@ -519,7 +607,7 @@ document.addEventListener('click',e=>{
     case 'pick':startPick(editing||undefined);break;
     case 'pickCancel':{const opts=picking;endPick();viewer.redraw();if(opts?.batch)openSearch(opts.index,opts.batch);break;}
     case 'layers':layerMenu(b);break;
-    case 'fit':viewer.fit();break;
+    case 'fit':focusedDay=0;$$('[data-act="viewDay"]').forEach(x=>x.setAttribute('aria-pressed','false'));viewer.fit();break;
     case 'locate':locate();break;
     case 'zoomin':viewer.map.zoomIn();break;
     case 'zoomout':viewer.map.zoomOut();break;
@@ -551,7 +639,7 @@ document.addEventListener('keydown',e=>{
   }
   if(e.key==='Enter'&&!e.isComposing&&e.target.id==='edittext')dialogAction?.('submit');
   if(e.key==='Tab'&&!$('#shade').hidden){
-    const controls=$$('#dialog button,#dialog input,#dialog a,#dialog textarea');
+    const controls=$$('#dialog button,#dialog input,#dialog select,#dialog a,#dialog textarea');
     if(e.shiftKey && e.target===controls[0]){e.preventDefault();controls.at(-1)?.focus();}
     else if(!e.shiftKey && e.target===controls.at(-1)){e.preventDefault();controls[0]?.focus();}
   }
@@ -559,7 +647,8 @@ document.addEventListener('keydown',e=>{
     const d=e.key==='ArrowUp'?-1:1;
     if(e.target.classList.contains('grip')){
       e.preventDefault();const i=Number(e.target.dataset.i);
-      move(i,i+d,true);$('.grip[data-i="'+(i+d)+'"]')?.focus();
+      if(current.stops[i+d])moveBetweenDays(i,i+d,activePlan?.of[i+d]);
+      $('.grip[data-i="'+(i+d)+'"]')?.focus();
     }else if(e.target.closest('#results')){
       e.preventDefault();const hits=$$('#results button');(hits[hits.indexOf(e.target)+d]||$('#query')).focus();
     }
@@ -577,9 +666,14 @@ document.addEventListener('pointermove',e=>{
   if(Math.abs(drag.y-e.clientY)<4)return;
   const bucket=$('#itinerary'),rect=bucket.getBoundingClientRect();
   if(e.clientY>rect.bottom-25)bucket.scrollTop+=10;if(e.clientY<rect.top+18)bucket.scrollTop-=10;
-  const rows=$$('#stops .row').slice(0,current.stops.length),pos=rows[0].getBoundingClientRect();
-  const to=Math.max(0,Math.min(rows.length-1,Math.floor((e.clientY-pos.top)/pos.height)));
-  drag.to=to;rows.forEach((r,i)=>{r.classList.toggle('target',i===to);r.classList.toggle('dragging',i===drag.from);});
+  // Group headers and folded groups have different heights. Hit-test
+  // displayed positions, including headers as drop targets.
+  const targets=$$('#stops .row[data-id],#stops .dayhead').filter(r=>r.offsetHeight && !(+r.dataset.id>=current.stops.length));
+  const nearest=targets.map(r=>{const box=r.getBoundingClientRect();return {r,gap:Math.abs(e.clientY-box.top-box.height/2)};}).sort((a,b)=>a.gap-b.gap)[0]?.r;
+  if(!nearest)return;
+  drag.day=Number(nearest.closest('.daygroup')?.dataset.day)||0;
+  drag.to=nearest.dataset.id!==undefined?Number(nearest.dataset.id):activePlan.days[drag.day-1].from;
+  targets.forEach(r=>{r.classList.toggle('target',r===nearest);r.classList.toggle('dragging',r===drag.el.closest('.row'));});
 });
 document.addEventListener('pointerup',e=>{
   if(e.target.closest('#handle')&&handleY){
@@ -588,7 +682,7 @@ document.addEventListener('pointerup',e=>{
     if(handleY.moved)setSheet(delta>0?($body.classList.contains('expanded')?'default':'collapsed'):($body.classList.contains('collapsed')?'default':'expanded'));
   }
   if(drag){
-    $$('.target,.dragging').forEach(r=>r.classList.remove('target','dragging'));move(drag.from,drag.to,true);drag=null;
+    $$('.target,.dragging').forEach(r=>r.classList.remove('target','dragging'));moveBetweenDays(drag.from,drag.to,drag.day);drag=null;
   }
 });
 document.addEventListener('pointercancel',()=>{drag=null;handleY=null;$$('.target,.dragging').forEach(r=>r.classList.remove('target','dragging'));});
@@ -596,18 +690,30 @@ document.addEventListener('pointercancel',()=>{drag=null;handleY=null;$$('.targe
 import {pack,unpack} from './transfer.js';
 async function copyRouteLink(){
   const url=location.origin+location.pathname+pack(current);
-  try{await navigator.clipboard.writeText(url);toast(tr('已复制地点链接。用同一账号在另一台设备打开。','Place link copied. Open it on your other device.'));}
+  try{await navigator.clipboard.writeText(url);toast(tr('已复制。持有链接的人可以查看地点和分天设置。','Link copied. Anyone with it can see stops and day settings.'));}
   catch{dialog(tr('复制地点链接','Copy place link'),'<textarea readonly class="box" rows="5" style="width:100%">'+esc(url)+'</textarea>');$('#dialog textarea').select();}
+}
+function pasteTrip(){
+  dialog(tr('导入 Routelet 链接','Import a Routelet link'),
+    '<p>'+tr('可粘贴旧版分享链接。导入时会新建副本，旧版链接需要核对停留时长。','Older links are supported. Import creates a copy. Review visit lengths on older trips.')+'</p>'+
+    '<textarea class="box" rows="4" style="width:100%" id="tripUrl" maxlength="34000" placeholder="…/routelet/#trip=…" aria-label="Routelet URL"></textarea>'+
+    '<p class="over" role="alert" id="linkError"></p><div class="dialog-actions"><button class="secondary" data-act="close">'+tr('取消','Cancel')+'</button><button class="cta" data-act="review">'+tr('预览','Preview')+'</button></div>',a=>{
+      if(a!=='review')return;
+      const value=$('#tripUrl').value.trim();
+      try{ reviewTrip(unpack(value.slice(value.indexOf('#')))); }
+      catch{ $('#linkError').textContent=tr('请粘贴完整的 Routelet 分享链接。','Paste the complete Routelet share link.'); }
+    });
 }
 function receiveLink(){
   if(!location.hash.startsWith('#trip='))return;
   const hash=location.hash;
   history.replaceState(null,'',location.pathname+location.search);
-  try{
-    const t=unpack(hash);
+  try{reviewTrip(unpack(hash));
+  }catch{toast(tr('地点链接不完整，请重新复制。','The place link is incomplete. Copy it again.'));}
+}
+function reviewTrip(t){
     dialog(tr('导入地点清单','Import place list'),'<div class="cardtext">'+span(t.name,summary(t))+'</div><p>'+esc(t.stops.map(p=>p.name).join(' · '))+'</p><div class="dialog-actions"><button class="secondary" data-act="close">'+tr('取消','Cancel')+'</button><button data-act="import" class="cta">'+tr('导入并规划','Import and plan')+'</button></div>',a=>{
       if(a==='import'){activate({...t,id:uid()});run();}
     });
-  }catch{toast(tr('地点链接不完整，请重新复制。','The place link is incomplete. Copy it again.'));}
 }
 window.addEventListener('hashchange',receiveLink);receiveLink();

@@ -92,6 +92,11 @@ export function installMap(map,onFail,example){
     }catch(e){
       if(e.name==='AbortError')throw e;
       if(included(c))return archived.get(c,size);
+      // Missing margin tiles after a day zoom must not hide the bundled SF map.
+      if(example() && map._loaded){
+        const center=map.project(map.getCenter(),13).divideBy(256).floor();
+        if(included({x:center.x,y:center.y,z:13}))return new Map();
+      }
       if(++issues>=2 && layer===vector){
         setTimeout(()=>{if(layer===vector){switchMap('street');onFail();}},0);
       }

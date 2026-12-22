@@ -91,9 +91,3 @@ export function optimize(matrix,loop=false){
   if(!answer || !Number.isFinite(cost(answer,c))) throw Error(tr('无法通过所选道路连接所有地点。请检查起终点、跨海路段或更换出行方式。','Can\'t connect every place by road. Check the start and end, legs across water, or switch travel mode.'));
   return {order:answer,exact:m<=16};
 }
-if(typeof WorkerGlobalScope!=='undefined' && self instanceof WorkerGlobalScope) {
-  self.onmessage=({data})=>{
-    try{ self.postMessage(optimize(data.costs,data.loop)); }
-    catch(e){ self.postMessage({error:e.message}); }
-  };
-}
