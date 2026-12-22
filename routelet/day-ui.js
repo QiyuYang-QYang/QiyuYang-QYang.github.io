@@ -1,6 +1,6 @@
 import {tr} from './i18n.js';
-import {icon,esc,$,$$} from './icons.js';
-import {stay,defaultStay,clock,maxDays,settings,dayColor} from './days.js';
+import {icon,esc,$,$$} from './icons.js?v=days2';
+import {stay,defaultStay,clock,maxDays,settings,dayColor,suggestion} from './days.js';
 
 export const dayName=d=>tr('第 '+d+' 天','Day '+d);
 export const lengthText=n=>tr(n+' 天',n+(n===1?' day':' days'));
@@ -17,6 +17,18 @@ export function timeBadge(p,i){
 }
 export function dayBar(t,plan){
   const prefs=settings(t),n=prefs.count||plan?.days.length;
+  if(plan?.days.length===1 || (!t.road && n===1)){
+    if(!plan?.overflow)return '';
+    const proposal=suggestion(t,plan);
+    const days=proposal?.days.length;
+    const message=!proposal?tr('超出预算 ','Over budget by ')+durationText(plan.overflow)
+      :proposal.overflow?tr('分成 '+days+' 天仍有超时',days+' days still run late')
+      :tr('约需 '+days+' 天，要按天拆分吗？','About '+days+' days. Split the trip?');
+    const action=proposal?'<button data-act="splitDays" data-i="'+days+'">'+tr('拆分','Split')+'</button>'
+      :'<button data-act="days">'+tr('调整时间','Edit hours')+'</button>';
+    return '<div class="day-suggestion" role="status"><span>'+message+'</span>'+action+
+      '<button data-act="dismissDays" aria-label="'+tr('保留一天','Keep one day')+'">'+icon('x',15)+'</button></div>';
+  }
   const label=prefs.count?lengthText(n):tr('自动','Auto')+(n?' · '+lengthText(n):'');
   const error=t.road&&!plan;
   const over=plan?.overflow>0;

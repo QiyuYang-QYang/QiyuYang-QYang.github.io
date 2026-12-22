@@ -1,11 +1,10 @@
-import {optimize} from './optimize.js';
+import {optimize} from './optimize.js?v=days2';
 import {chooseOrder} from './sequence.js';
 export function solveTrip(costs,loop,params){
   let tsp;
   try {tsp=optimize(costs,loop);}catch(e){if(!params)throw e;}
   if(!params)return tsp;
-  const order=chooseOrder(tsp?.order,costs,params);
-  return {order,exact:!!order && order.length<=9};
+  return chooseOrder(tsp,costs,params);
 }
 if(typeof WorkerGlobalScope!=='undefined' && self instanceof WorkerGlobalScope) {
   self.onmessage=({data})=>{

@@ -1,6 +1,6 @@
-import {installMap} from './basemap.js';
-import {icon,$,$$,esc,mobile} from './icons.js';
-import {legPaths} from './network.js';
+import {installMap} from './basemap.js?v=days2';
+import {icon,$,$$,esc,mobile} from './icons.js?v=days2';
+import {legPaths} from './network.js?v=days2';
 import {dayColor} from './days.js';
 import {tr} from './i18n.js';
 
@@ -142,7 +142,9 @@ export function atlas(events){
       if(path.length<2)continue;
       const day=plan?.legs[i]||1;
       const common={day,lineCap:'round',lineJoin:'round',interactive:false,smoothFactor:.7};
-      for(const [color,weight,strength] of [['#735641',11,.18],['#fffdf9',9.5,1],[dayColor(day),5.8,1]])
+      const strokes=plan?[['#735641',11,.18],['#fffdf9',9.5,1],[dayColor(day),5.8,1]]
+        :[['#985339',11,.17],['#fffdf9',9.5,1],['#ee4d24',6.2,1],['#ff6438',4.1,1]];
+      for(const [color,weight,strength] of strokes)
         L.polyline(path,{...common,color,weight,opacity:strength,strength}).addTo(lines);
     }
 
@@ -151,7 +153,7 @@ export function atlas(events){
 
       const symbol=a?'<span class="origin"></span>':b?icon('flag',19):i;
       const d=plan?.of[i]||1;
-      const html='<i class="spoke" hidden></i><span style="background:'+dayColor(d)+'" class="dot '+(a?'start':b?'end':'')+'">'+symbol+'</span><span class="tag">'+esc(p.name)+'</span>';
+      const html='<i class="spoke" hidden></i><span '+(plan?'style="background:'+dayColor(d)+'" ':'')+'class="dot '+(a?'start':b?'end':'')+'">'+symbol+'</span><span class="tag">'+esc(p.name)+'</span>';
       const m=L.marker(latlon(p),{icon:L.divIcon({className:'pin',html,iconSize:[36,36],iconAnchor:[18,18]}),alt:p.name,keyboard:true,riseOnHover:true,zIndexOffset:a||b?1000:0,autoPanOnFocus:false}).addTo(pins);
       const accessible=()=>m.getElement()?.setAttribute('aria-label',(plan?tr('第 '+d+' 天','Day '+d)+' · ':'')+p.name);m.on('add',accessible);accessible();
       m.on('click',e=>{L.DomEvent.stopPropagation(e);events.marker(i,m.getElement());});

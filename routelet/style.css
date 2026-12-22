@@ -290,11 +290,16 @@ p a{color:#ac451f;text-decoration:underline}
 .langbtn{font-size:.8rem;font-weight:700;letter-spacing:.2px;border:1px solid #e4e5e1}
 
 /* Daily itinerary */
+.day-suggestion{display:flex;align-items:center;gap:4px;background:#fff4ea;color:#703817;margin-top:8px;padding:0 3px 0 11px;border-radius:10px;font-size:.83rem;line-height:1.3}
+.day-suggestion span{flex:1;padding-block:6px}
+.day-suggestion button{min-height:38px;padding:0 7px;font-size:.84rem;font-weight:700;color:#a43714}
+.day-suggestion [data-act=dismissDays]{width:32px;color:#755e50}
+.day-suggestion button:hover{background:#fae5d6;border-radius:8px}
 #daySettings{display:flex;gap:8px;width:100%;padding:5px 3px;min-height:35px;margin-top:9px;font-size:.85rem;color:#62675f}
 #daySettings>strong{color:var(--ink);font-weight:620}
 #daySettings>span{font-size:.82rem;margin-left:auto;font-variant-numeric:tabular-nums}
 #daySettings+.i,.dayhead button,.dayhead button .i{color:#656b63}
-#config .stophead{margin:6px 0;padding:8px 0 0;border-top:1px solid var(--line)}
+#dayBar:not([hidden])+.stophead{margin:6px 0;padding:8px 0 0;border-top:1px solid var(--line)}
 .daygroup+.daygroup{margin-top:12px}
 .dayhead,.dayhead .fold{display:flex;align-items:center;gap:5px}
 .dayhead{padding-left:3px;min-height:36px;border-radius:9px;background:color-mix(in srgb,var(--day) 7%,white)}
@@ -326,11 +331,11 @@ p a{color:#ac451f;text-decoration:underline}
 #dialog .over,.over{color:#b3261e}
 @media(max-width:760px),(max-height:750px){
  #daySettings{margin-top:3px;min-height:32px;padding-block:3px}
- #config .stophead{padding-top:3px;margin:2px 0 4px}
+ #dayBar:not([hidden])+.stophead{padding-top:3px;margin:2px 0 4px}
  .dayhead,.dayhead button{min-height:32px;height:32px}
 }
 @media(max-width:760px) and (min-height:601px) {
- body:not(.collapsed,.expanded,.picking,.searching){--sheet:min(69dvh,max(60dvh,475px))}
+ body:not(.collapsed,.expanded,.picking,.searching):has(#dayBar:not([hidden])){--sheet:min(69dvh,max(60dvh,475px))}
 }
 @media(max-width:365px){
  #panel header{gap:4px}

@@ -1,5 +1,6 @@
 // Stays and clock settings use minutes. Road legs and all accumulated costs use seconds.
-export const defaults = {count:0,start:540,finish:990};
+// New trips and legacy links keep one day. Zero is an explicit opt-in to Auto.
+export const defaults = {count:1,start:540,finish:990};
 export const settings = t => ({...defaults,...t.days});
 const minutes = {
   酒店:0,汽车旅馆:0,青旅:0,民宿:0,车站:0,机场:0,停车场:0,公交站:0,入口:0,站台:0,
@@ -84,6 +85,15 @@ export function split(stops, travel, loop, options = defaults) {
   if(loop)legs[n-1]=winner.d;
   return {days,of,legs,peak:winner.peak,overflow:Math.max(0,winner.peak-limit)};
 }
-export function schedule(t) {
-  return t.road && split(t.stops,t.road.legs.map(l=>l.duration),t.loop,settings(t));
+export function schedule(t,options=settings(t)) {
+  return t.road && split(t.stops,t.road.legs.map(l=>l.duration),t.loop,options);
+}
+
+// Quote the current road legs without changing the route, requesting a
+// new matrix or saving anything. The user can apply this exact partition.
+export function suggestion(t,plan) {
+  const opts=settings(t);
+  if(opts.count!==1 || !plan?.overflow)return null;
+  const alternative=schedule(t,{...opts,count:0});
+  return alternative?.days.length>1 ? alternative : null;
 }

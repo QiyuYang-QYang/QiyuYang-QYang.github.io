@@ -8,7 +8,8 @@ function less(a,b) {
 
 // Multi-day route search. No Euclidean costs. Retain both fixed endpoints,
 // including the second occurrence of the origin on a loop.
-export function chooseOrder(initial, costs, {stops,loop,durations,options}) {
+export function chooseOrder(tsp, costs, {stops,loop,durations,options}) {
+  const initial=tsp?.order;
   const n=stops.length, end=loop?0:n-1;
   const given=Array.from({length:n},(_,i)=>i);
   if(loop)given.push(0);
@@ -34,7 +35,10 @@ export function chooseOrder(initial, costs, {stops,loop,durations,options}) {
   }
   if(initial)consider(initial);
   const locked=stops.some(s=>s.day||s.anchor);
-  if(initial && !locked && best && !score[0] && score[1]===1)return initial;
+  // A single day with no visit constraints keeps the original optimizer's
+  // objective and proof, even when its time budget warrants a suggestion.
+  // A multi-day search may pick the same order without proving optimality.
+  if(initial && !locked && best && score[1]===1 && (options.count===1 || !score[0]))return tsp;
   consider(given);
   if(middle.length<=7) {
     function visit(i) {
@@ -46,7 +50,7 @@ export function chooseOrder(initial, costs, {stops,loop,durations,options}) {
       }
     }
     visit(0);
-    return best;
+    return {order:best,exact:!!best};
   }
   const seed=initial||given;
   // Give constrained searches a feasible starting order even when a TSP
@@ -98,5 +102,5 @@ export function chooseOrder(initial, costs, {stops,loop,durations,options}) {
     }
     if(path===best)break;
   }
-  return best;
+  return {order:best,exact:false};
 }

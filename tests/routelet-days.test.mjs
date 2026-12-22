@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defaults,defaultStay,stay,split,maxDays,schedule} from '../routelet/days.js';
+import {defaults,defaultStay,stay,split,maxDays,schedule,settings,suggestion} from '../routelet/days.js';
+import {dayBar} from '../routelet/day-ui.js';
 import {solveTrip} from '../routelet/worker.js';
 import {pack,unpack} from '../routelet/transfer.js';
 import {legPaths,plan,decode} from '../routelet/network.js';
@@ -45,10 +46,10 @@ test('the arrival day pays for transfers, including every second of a loop',()=>
 
 test('fixed visit boundaries and infeasible pins are enforced',()=>{
   const stops=[visit(20),{stay:20,anchor:'last'},{stay:20,anchor:'first'},visit(20)];
-  assert.deepEqual(split(stops,[50,120,60],false).of,[1,1,2,2]);
+  assert.deepEqual(split(stops,[50,120,60],false,prefs()).of,[1,1,2,2]);
   assert.equal(split(stops,[50,120,60],false,prefs(1)),null);
   stops[2].day=1;
-  assert.equal(split(stops,[50,120,60],false),null);
+  assert.equal(split(stops,[50,120,60],false,prefs()),null);
 });
 
 // Independent enumeration of all 2^(n-1) partitions. No DP helpers here.
@@ -153,4 +154,77 @@ test('share links round-trip day controls and still accept legacy lists',()=>{
   assert.throws(()=>unpack(encode([...old,{count:1,start:600,finish:500}])));
   assert.throws(()=>unpack(pack({...trip,days:prefs(51)})));
   assert.throws(()=>unpack(pack({...trip,stops:[stops[0],{...stops[1],stay:-1}]})));
+});
+
+test('one-day planning preserves the original solver and its exact flag',()=>{
+  // Include the reported 12-point regression and each side of the 16-intermediate limit.
+  for(const [n,loop] of [[10,false],[12,false],[18,false],[17,true],[19,false],[18,true]]){
+    const durations=matrix(n,(i,j)=>20+10*Math.abs(i-j));
+    const stops=Array.from({length:n},()=>visit(5));
+    const reference=solveTrip(durations,loop);
+    assert.equal(reference.exact,n-(loop?1:2)<=16);
+    for(const options of [prefs(1),prefs(0),prefs(1,30)]){
+      const result=solveTrip(durations,loop,{stops,loop,durations,options});
+      assert.deepEqual(result,reference);
+    }
+  }
+});
+
+test('a multi-day heuristic retains its approximate label even on the TSP order',()=>{
+  const n=12, durations=matrix(n,(i,j)=>Math.abs(i-j)*30);
+  const stops=Array.from({length:n},()=>visit(20));
+  const tsp=solveTrip(durations,false);
+  const result=solveTrip(durations,false,{stops,loop:false,durations,options:prefs(2)});
+  assert.deepEqual(result.order,tsp.order);
+  assert.equal(tsp.exact,true);
+  assert.equal(result.exact,false);
+});
+
+test('one day remains the default for new, saved and legacy shared routes',()=>{
+  const old=['Trip','foot','manual',false,[['A',0,0],['B',1,1]]];
+  const imported=unpack('#trip='+Buffer.from(JSON.stringify(old)).toString('base64url'));
+  assert.equal(settings(imported).count,1);
+  assert.equal(settings({}).count,1);
+  assert.equal(settings(examples[0]).count,1);
+  for(const count of [0,1,3]){
+    const t={...examples[0],days:prefs(count)};
+    assert.equal(settings(unpack(pack(t))).count,count);
+  }
+});
+
+test('the split suggestion uses current road legs and never changes the stored plan',()=>{
+  const trip={stops:[150,150,150,150].map(visit),road:{legs:[100,600,600].map(duration=>({duration}))},loop:false};
+  const before=structuredClone(trip), single=schedule(trip);
+  assert.equal(single.days.length,1);
+  const proposal=suggestion(trip,single);
+  assert.equal(proposal.days.length,2);
+  assert.equal(proposal.overflow,0);
+  assert.deepEqual(trip,before);
+  assert.deepEqual(schedule(trip),single);
+  const accepted={...trip,days:prefs(proposal.days.length)};
+  assert.deepEqual(schedule(accepted),proposal);
+  assert.equal(suggestion(accepted,proposal),null);
+  const auto={...trip,days:prefs()};
+  assert.deepEqual(schedule(auto),proposal);
+  const short={...trip,stops:[30,30,30,30].map(visit)};
+  assert.equal(suggestion(short,schedule(short)),null);
+  const indivisible={loop:false,stops:[visit(0),visit(500)],road:{legs:[{duration:60}]}};
+  assert.equal(suggestion(indivisible,schedule(indivisible)),null);
+});
+
+test('single-day view stays quiet until a suggestion or a conflict needs attention',()=>{
+  const t={stops:[90,90,90,90].map(visit),loop:false,road:{legs:[300,300,300].map(duration=>({duration}))}};
+  assert.equal(dayBar(t,schedule(t)),'');
+  assert.equal(dayBar({...t,road:null},null),'');
+  const optIn={...t,days:prefs(0)};
+  assert.equal(dayBar(optIn,schedule(optIn)),'');
+  t.stops[1].stay=210;
+  const bar=dayBar(t,schedule(t));
+  assert.match(bar,/data-act="splitDays" data-i="2"/);
+  assert.match(bar,/data-act="dismissDays"/);
+  assert.doesNotMatch(bar,/id="daySettings"/);
+  assert.match(dayBar(optIn,schedule(optIn)),/id="daySettings"/);
+  t.stops[2].day=2;
+  assert.equal(schedule(t),null);
+  assert.match(dayBar(t,null),/id="daySettings"/);
 });
